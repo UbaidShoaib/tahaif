@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronUp, ExternalLink, Plus, Trash2 } from "lucide-react";
 import type { AdminProduct } from "@/components/admin/ProductList";
+import { SlotLayoutEditor } from "@/components/admin/SlotLayoutEditor";
+import { PieceVisual } from "@/components/builder/PieceImage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
@@ -13,11 +15,13 @@ import { apiFetch, ApiError } from "@/lib/api";
 import {
   buildersAdminApi,
   ROLE_OPTIONS,
+  SIZE_OPTIONS,
   swapOrder,
   wholeNumber,
   type AdminBuilderConfig,
   type BuilderKind,
   type ComponentRole,
+  type Size,
 } from "@/lib/builders-admin";
 import { formatPrice } from "@/lib/utils";
 
@@ -49,7 +53,7 @@ export function BuilderEditor({
   const [pick, setPick] = useState("");
   const [pickRole, setPickRole] = useState<ComponentRole>("item");
   const [pickMax, setPickMax] = useState("10");
-  const [rows, setRows] = useState<Record<string, { role: ComponentRole; max: string }>>({});
+  const [rows, setRows] = useState<Record<string, { role: ComponentRole; max: string; size: Size }>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
@@ -59,7 +63,7 @@ export function BuilderEditor({
     setKind(c.builder_kind ?? "");
     setMinItems(String(c.min_items));
     setMaxItems(c.max_items === null ? "" : String(c.max_items));
-    setRows(Object.fromEntries(c.components.map((x) => [x.id, { role: x.role, max: String(x.max_qty) }])));
+    setRows(Object.fromEntries(c.components.map((x) => [x.id, { role: x.role, max: String(x.max_qty), size: x.size }])));
   };
 
   useEffect(() => {
@@ -123,7 +127,7 @@ export function BuilderEditor({
     const row = rows[id];
     const max = wholeNumber(row.max, 1, 100);
     if (max === null) return setNotice({ kind: "error", text: `${name}: most per bucket must be a whole number from 1 to 100.` });
-    void run(() => buildersAdminApi.updateComponent(token, productId, id, { role: row.role, max_qty: max }), `${name} saved.`);
+    void run(() => buildersAdminApi.updateComponent(token, productId, id, { role: row.role, max_qty: max, size: row.size }), `${name} saved.`);
   }
 
   function move(id: string, direction: -1 | 1) {
@@ -203,7 +207,7 @@ export function BuilderEditor({
                         {!c.is_active && <Badge variant="neutral">Off</Badge>}
                         {!c.product_is_active && <Badge variant="neutral">Only in builders</Badge>}
                       </div>
-                      <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_1fr_auto_auto_auto_auto]">
+                      <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto_auto_auto_auto]">
                         <FormField label="Role">
                           {(p) => (
                             <Select {...p} value={row.role} onChange={(e) => setRows((r) => ({ ...r, [c.id]: { ...row, role: e.target.value as ComponentRole } }))}>
@@ -213,6 +217,13 @@ export function BuilderEditor({
                         </FormField>
                         <FormField label="Most per bucket">
                           {(p) => <Input {...p} inputMode="numeric" value={row.max} onChange={(e) => setRows((r) => ({ ...r, [c.id]: { ...row, max: e.target.value } }))} />}
+                        </FormField>
+                        <FormField label="Size" hint="Room it takes">
+                          {(p) => (
+                            <Select {...p} value={row.size} onChange={(e) => setRows((r) => ({ ...r, [c.id]: { ...row, size: e.target.value as Size } }))}>
+                              {SIZE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                            </Select>
+                          )}
                         </FormField>
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => saveItem(c.id, c.name)}>Save</Button>
                         <Button size="sm" variant="outline" disabled={busy}
@@ -238,6 +249,46 @@ export function BuilderEditor({
                           </span>
                         ) : (
                           <Button size="sm" variant="ghost" aria-label={`Remove ${c.name}`} disabled={busy} onClick={() => setConfirmRemove(c.id)}>
+                            <Trash2 aria-hidden className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                      {/* The item with no background: what buyers see sitting in the basket. */}
+                      <div className="flex flex-wrap items-center gap-3 border-t pt-2 text-sm">
+                        <span className="relative h-14 w-14 shrink-0 rounded bg-[repeating-conic-gradient(hsl(var(--muted))_0_25%,transparent_0_50%)] bg-[length:12px_12px]">
+                          <PieceVisual cutout={c.cutout} image={c.image} sizes="56px" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-medium">Cutout</span>
+                          <span className="block text-xs text-muted-foreground" role="status">
+                            {c.cutout_status === "pending" && "Removing the background… reload in a minute."}
+                            {c.cutout_status === "failed" && "Couldn't make one automatically. Upload a transparent PNG instead."}
+                            {c.cutout_status === "ready" && (c.cutout_source === "manual" ? "Uploaded by hand." : "Made automatically.")}
+                            {c.cutout_status === "none" && "None yet: buyers see the photo in a tile."}
+                          </span>
+                        </span>
+                        <label className="cursor-pointer text-link hover:underline">
+                          Upload cutout
+                          <input
+                            type="file"
+                            accept="image/png,image/webp"
+                            className="sr-only"
+                            disabled={busy}
+                            aria-label={`Upload cutout for ${c.name}`}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              if (file) void run(() => buildersAdminApi.uploadCutout(token, productId, c.id, file), `${c.name}: cutout saved.`);
+                            }}
+                          />
+                        </label>
+                        <Button size="sm" variant="ghost" disabled={busy || !c.image || c.cutout_status === "pending"}
+                          onClick={() => void run(() => buildersAdminApi.generateCutout(token, productId, c.id), `${c.name}: removing the background.`)}>
+                          Make automatically
+                        </Button>
+                        {c.cutout && (
+                          <Button size="sm" variant="ghost" disabled={busy} aria-label={`Remove cutout for ${c.name}`}
+                            onClick={() => void run(() => buildersAdminApi.removeCutout(token, productId, c.id), `${c.name}: cutout removed.`)}>
                             <Trash2 aria-hidden className="h-4 w-4" />
                           </Button>
                         )}
@@ -286,6 +337,9 @@ export function BuilderEditor({
                 </p>
               </div>
             </div>
+          )}
+          {isBuilder && config.builder_kind && (
+            <SlotLayoutEditor token={token} productId={productId} kind={config.builder_kind} config={config} busy={busy} run={run} />
           )}
           {show}
         </>

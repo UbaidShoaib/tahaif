@@ -11,10 +11,13 @@ vi.mock("@/lib/api", async () => {
   return { ...actual, apiFetch: vi.fn() };
 });
 
-const plain: AdminBuilderConfig = { product_id: "base", vendor_id: "v1", builder_kind: null, min_items: 1, max_items: null, components: [] };
+const plain: AdminBuilderConfig = { product_id: "base", vendor_id: "v1", builder_kind: null, min_items: 1, max_items: null, components: [],
+  art_back: null, art_front: null, slots: [],
+};
 const rose = {
   id: "c1", component_product_id: "rose", name: "Red Rose", slug: "red-rose", image: null, price_pkr: 25000,
   product_is_active: false, role: "stem" as const, max_qty: 12, sort_order: 0, is_active: true,
+  size: "m" as const, cutout: null, cutout_source: null, cutout_status: "none" as const,
 };
 const shop = [
   { id: "base", name: "Bouquet", base_price_pkr: 50000, is_active: true },
@@ -91,5 +94,42 @@ describe("BuilderEditor", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Remove Red Rose" }));
     await userEvent.click(screen.getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Item not found"));
+  });
+});
+
+describe("BuilderEditor cutouts and sizes", () => {
+  const builder = { ...plain, builder_kind: "hamper" as const, components: [{ ...rose, image: "http://localhost/rose.jpg" }] };
+
+  beforeEach(() => {
+    vi.mocked(apiFetch).mockReset();
+    serve(builder);
+  });
+
+  it("saves an item's size with its other settings", async () => {
+    renderEditor();
+    const size = (await screen.findAllByLabelText(/^Size/))[0];
+    await userEvent.selectOptions(size, "l");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(apiFetch).toHaveBeenCalledWith("/admin/products/base/builder/components/c1", {
+      method: "PATCH", token: "t", body: { role: "stem", max_qty: 12, size: "l" },
+    });
+  });
+
+  it("uploads a cutout or asks for one to be made", async () => {
+    renderEditor();
+    expect(await screen.findByText(/None yet: buyers see the photo/)).toBeInTheDocument();
+    const file = new File(["x"], "rose.png", { type: "image/png" });
+    await userEvent.upload(screen.getByLabelText("Upload cutout for Red Rose"), file);
+    expect(apiFetch).toHaveBeenCalledWith(
+      "/admin/products/base/builder/components/c1/cutout",
+      expect.objectContaining({ method: "POST", body: expect.any(FormData) as FormData }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Make automatically" }));
+    expect(apiFetch).toHaveBeenCalledWith("/admin/products/base/builder/components/c1/cutout/generate", { method: "POST", token: "t" });
+  });
+
+  it("shows the place editor only for a builder", async () => {
+    renderEditor();
+    expect(await screen.findByRole("heading", { name: "Places inside the hamper" })).toBeInTheDocument();
   });
 });

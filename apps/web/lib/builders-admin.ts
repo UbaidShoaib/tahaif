@@ -1,8 +1,17 @@
-/** Admin API for build-your-own builders (ADR 0014). */
+/** Admin API for build-your-own builders (ADR 0014) and their slot layouts (ADR 0016). */
 import { apiFetch } from "@/lib/api";
 
 export type BuilderKind = "hamper" | "bouquet";
 export type ComponentRole = "item" | "stem" | "filler" | "wrap" | "ribbon";
+export type Size = "s" | "m" | "l";
+export type ArtLayer = "back" | "front";
+
+export const SIZE_OPTIONS: { value: Size; label: string }[] = [
+  { value: "s", label: "Small" },
+  { value: "m", label: "Medium" },
+  { value: "l", label: "Large" },
+];
+const SIZE_RANK: Record<Size, number> = { s: 1, m: 2, l: 3 };
 
 export const ROLE_OPTIONS: { value: ComponentRole; label: string }[] = [
   { value: "item", label: "Gift" },
@@ -24,7 +33,30 @@ export type AdminBuilderComponent = {
   max_qty: number;
   sort_order: number;
   is_active: boolean;
+  size: Size;
+  cutout: string | null;
+  cutout_source: "auto" | "manual" | null;
+  cutout_status: "none" | "pending" | "ready" | "failed";
 };
+
+/** One place in the container. `x`/`y` are fractions of the picture (0–1). */
+export type AdminBuilderSlot = {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  size: Size;
+  z: number;
+  rotation: number;
+  accepts_roles: ComponentRole[] | null;
+  /** Product put here when a bucket starts; with `preset_locked` it's part of the deal. */
+  preset_component_id: string | null;
+  preset_locked: boolean;
+  sort_order: number;
+  is_active: boolean;
+};
+export type SlotInput = Pick<AdminBuilderSlot, "label" | "x" | "y" | "size" | "z"> &
+  Partial<Pick<AdminBuilderSlot, "rotation" | "accepts_roles" | "preset_component_id" | "preset_locked">>;
 
 export type AdminBuilderConfig = {
   product_id: string;
@@ -32,7 +64,10 @@ export type AdminBuilderConfig = {
   builder_kind: BuilderKind | null;
   min_items: number;
   max_items: number | null;
+  art_back: string | null;
+  art_front: string | null;
   components: AdminBuilderComponent[];
+  slots: AdminBuilderSlot[];
 };
 
 export type AdminBuilderSummary = {
@@ -65,10 +100,70 @@ export const buildersAdminApi = {
     token: string,
     productId: string,
     componentId: string,
-    body: Partial<Pick<AdminBuilderComponent, "role" | "max_qty" | "sort_order" | "is_active">>,
+    body: Partial<Pick<AdminBuilderComponent, "role" | "max_qty" | "sort_order" | "is_active" | "size">>,
   ) => apiFetch<AdminBuilderConfig>(`${base(productId)}/components/${componentId}`, { method: "PATCH", token, body }),
   removeComponent: (token: string, productId: string, componentId: string) =>
     apiFetch<AdminBuilderConfig>(`${base(productId)}/components/${componentId}`, { method: "DELETE", token }),
+
+  addSlot: (token: string, productId: string, body: SlotInput) =>
+    apiFetch<AdminBuilderConfig>(`${base(productId)}/slots`, { method: "POST", token, body }),
+  updateSlot: (token: string, productId: string, slotId: string, body: Partial<SlotInput>) =>
+    apiFetch<AdminBuilderConfig>(`${base(productId)}/slots/${slotId}`, { method: "PATCH", token, body }),
+  removeSlot: (token: string, productId: string, slotId: string) =>
+    apiFetch<AdminBuilderConfig>(`${base(productId)}/slots/${slotId}`, { method: "DELETE", token }),
+
+  uploadArt: (token: string, productId: string, layer: ArtLayer, file: File) =>
+    apiFetch<AdminBuilderConfig>(`${base(productId)}/art/${layer}`, { method: "POST", token, body: fileForm(file) }),
+  removeArt: (token: string, productId: string, layer: ArtLayer) =>
+    apiFetch<AdminBuilderConfig>(`${base(productId)}/art/${layer}`, { method: "DELETE", token }),
+
+  uploadCutout: (token: string, productId: string, componentId: string, file: File) =>
+    apiFetch<AdminBuilderConfig>(`${base(productId)}/components/${componentId}/cutout`, {
+      method: "POST", token, body: fileForm(file),
+    }),
+  generateCutout: (token: string, productId: string, componentId: string) =>
+    apiFetch<AdminBuilderConfig>(`${base(productId)}/components/${componentId}/cutout/generate`, { method: "POST", token }),
+  removeCutout: (token: string, productId: string, componentId: string) =>
+    apiFetch<AdminBuilderConfig>(`${base(productId)}/components/${componentId}/cutout`, { method: "DELETE", token }),
+};
+
+function fileForm(file: File): FormData {
+  const form = new FormData();
+  form.append("file", file);
+  return form;
+}
+
+/** Items that can start in a slot: switched on, small enough, and of a role it takes. */
+export function presetChoices(slot: Pick<AdminBuilderSlot, "size" | "accepts_roles">, components: AdminBuilderComponent[]) {
+  return components.filter(
+    (c) =>
+      c.is_active &&
+      SIZE_RANK[c.size] <= SIZE_RANK[slot.size] &&
+      (!slot.accepts_roles?.length || slot.accepts_roles.includes(c.role)),
+  );
+}
+
+/**
+ * Ready-made starting layouts, so nobody has to place every slot by hand. Places
+ * sit around the container's opening: the drawn rim covers the bottom of each item.
+ */
+export const QUICK_LAYOUTS: Record<BuilderKind, SlotInput[]> = {
+  hamper: [
+    { label: "Back centre", x: 0.5, y: 0.56, size: "l", z: 1 },
+    { label: "Back left", x: 0.29, y: 0.6, size: "m", z: 2 },
+    { label: "Back right", x: 0.71, y: 0.6, size: "m", z: 2 },
+    { label: "Front left", x: 0.39, y: 0.68, size: "s", z: 3 },
+    { label: "Front right", x: 0.61, y: 0.68, size: "s", z: 3 },
+  ],
+  bouquet: [
+    { label: "Top left", x: 0.3, y: 0.4, size: "m", z: 1, rotation: -12 },
+    { label: "Top centre", x: 0.5, y: 0.34, size: "m", z: 1 },
+    { label: "Top right", x: 0.7, y: 0.4, size: "m", z: 1, rotation: 12 },
+    { label: "Middle left", x: 0.38, y: 0.52, size: "m", z: 2, rotation: -6 },
+    { label: "Middle right", x: 0.62, y: 0.52, size: "m", z: 2, rotation: 6 },
+    { label: "Front left", x: 0.44, y: 0.64, size: "s", z: 3 },
+    { label: "Front right", x: 0.56, y: 0.64, size: "s", z: 3 },
+  ],
 };
 
 /** A whole number in range from a text box; null when it isn't one. */
