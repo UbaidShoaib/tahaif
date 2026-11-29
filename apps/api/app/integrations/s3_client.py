@@ -210,6 +210,65 @@ async def upload_product_image(product_id: str, data: bytes, content_type: str) 
     await logger.ainfo("s3_product_image_uploaded", product_id=product_id, key=key)
     return url
 
+
+# Cutouts and container rims are drawn over other things, so they need transparency.
+_ALPHA_MIME_TYPES = {"image/png": ".png", "image/webp": ".webp"}
+
+
+async def upload_builder_image(
+    product_id: str, name: str, data: bytes, content_type: str, *, needs_alpha: bool
+) -> str:
+    """Upload build-your-own artwork (an item cutout or container layer); returns its
+    public URL. Stored under products/, the only anonymously readable prefix (ADR 0011)."""
+    allowed = _ALPHA_MIME_TYPES if needs_alpha else _PHOTO_MIME_TYPES
+    ext = allowed.get(content_type)
+    if ext is None:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Upload a PNG or WebP with a transparent background"
+            if needs_alpha
+            else "Upload a JPEG, PNG or WebP image",
+        )
+    if len(data) > _MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="File exceeds 10 MB limit",
+        )
+    key = f"{PRODUCT_IMAGE_PREFIX}{product_id}/{name}-{uuid.uuid4().hex}{ext}"
+    try:
+        url = await asyncio.to_thread(_upload_sync, key, data, content_type)
+    except (BotoCoreError, ClientError) as exc:
+        await logger.aexception("s3_builder_image_upload_failed", product_id=product_id, key=key, error=str(exc))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Image storage is unavailable right now. Please try again shortly.",
+        ) from exc
+    await logger.ainfo("s3_builder_image_uploaded", product_id=product_id, key=key)
+    return url
+
+
+def product_image_key(url: str | None) -> str | None:
+    """The object key of a photo in our own storage, or None for a photo hosted elsewhere."""
+    public_url = (get_settings().s3_public_url or "").rstrip("/")
+    if not url or not public_url or not url.startswith(f"{public_url}/{PRODUCT_IMAGE_PREFIX}"):
+        return None
+    return url[len(public_url) + 1:].split("?", 1)[0]
+
+
+def download_sync(key: str) -> bytes:
+    """Read an object's bytes (blocking; call from a thread)."""
+    body = _get_client().get_object(Bucket=get_settings().s3_bucket_name, Key=key)["Body"]
+    data: bytes = body.read(_MAX_FILE_SIZE + 1)
+    if len(data) > _MAX_FILE_SIZE:
+        raise ValueError("object too large")
+    return data
+
+
+def upload_sync(key: str, data: bytes, content_type: str) -> str:
+    """Store bytes and return the public URL (blocking; call from a thread)."""
+    return _upload_sync(key, data, content_type)
+
+
 _PROOF_PREFIX = "proofs/"
 SIGNED_URL_TTL_SECS = 15 * 60
 

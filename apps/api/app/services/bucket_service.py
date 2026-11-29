@@ -4,6 +4,11 @@ holding the share link (ADR 0014).
 The server owns the bucket. Each edit is checked against the current state
 (component allowed, limits respected), applied, and given the next version
 number; prices always come from the database, never from the client.
+
+A builder with slots (ADR 0016) is "slotted": every piece is one item sitting in
+one slot that fits it, a bucket starts with the slots' preset items in place, and
+a locked preset is part of the deal (free to the buyer, can't be moved or removed).
+A builder without slots keeps free placement.
 """
 
 import hmac
@@ -16,7 +21,13 @@ from typing import Any
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.bucket import BucketStatus, BuilderComponent, CustomBucket
+from app.models.bucket import (
+    SIZE_RANK,
+    BucketStatus,
+    BuilderComponent,
+    BuilderSlot,
+    CustomBucket,
+)
 from app.models.catalog import Product
 from app.repositories.bucket_repository import BucketRepository, BuilderRepository
 from app.schemas.bucket import (
@@ -26,6 +37,7 @@ from app.schemas.bucket import (
     BucketRead,
     BuilderComponentRead,
     BuilderRead,
+    BuilderSlotRead,
     ClearOp,
     MoveOp,
     RemoveOp,
@@ -51,10 +63,77 @@ def _image(product: Product) -> str | None:
     return chosen.url if chosen else None
 
 
+def fits(component: BuilderComponent, slot: BuilderSlot) -> bool:
+    """An item goes in a slot of its size or larger that takes its role."""
+    if SIZE_RANK.get(component.size, 2) > SIZE_RANK.get(slot.size, 2):
+        return False
+    return not slot.accepts_roles or component.role in slot.accepts_roles
+
+
 @dataclass
 class _Builder:
     base: Product
     components: dict[uuid.UUID, BuilderComponent]
+    slots: dict[uuid.UUID, BuilderSlot]
+
+    @property
+    def slotted(self) -> bool:
+        return bool(self.slots)
+
+    def slot_of(self, piece: dict[str, Any]) -> BuilderSlot | None:
+        raw = piece.get("slot_id")
+        return self.slots.get(uuid.UUID(raw)) if raw else None
+
+    def free_slot(
+        self, state: list[dict[str, Any]], component: BuilderComponent, wanted: uuid.UUID | None = None
+    ) -> BuilderSlot | None:
+        """The slot to put ``component`` in: ``wanted`` if given, else the snuggest free one."""
+        taken = {p.get("slot_id") for p in state}
+        if wanted is not None:
+            slot = self.slots.get(wanted)
+            if slot is None:
+                raise _conflict("That place isn't part of this bucket any more")
+            if str(slot.id) in taken:
+                raise _conflict(f"{slot.label} is already taken")
+            if not fits(component, slot):
+                raise _conflict(f"{component.component.name} doesn't fit in {slot.label}")
+            return slot
+        free = [sl for sl in self.slots.values() if str(sl.id) not in taken and fits(component, sl)]
+        # Smallest slot first, so a small item doesn't use up the room for a large one.
+        return min(free, key=lambda sl: (SIZE_RANK.get(sl.size, 2), sl.sort_order, sl.label), default=None)
+
+    def presets(self) -> list[dict[str, Any]]:
+        """The pieces a new bucket starts with."""
+        state: list[dict[str, Any]] = []
+        for slot in self.slots.values():
+            c = self.usable(slot.preset_component_id) if slot.preset_component_id else None
+            if c and fits(c, slot):
+                state.append(_slotted_piece(c, slot, locked=slot.preset_locked))
+        return state
+
+    def settle(self, state: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """``state`` as a slotted builder holds it: one item per piece, each in a live slot.
+
+        Pieces placed before the builder had slots (or whose slot was removed) move
+        to a free place that fits; ones with nowhere to go stay loose (``slot_id``
+        None) and must be removed before checkout.
+        """
+        if not self.slotted:
+            return state
+        settled: list[dict[str, Any]] = []
+        homeless: list[dict[str, Any]] = []
+        for p in state:
+            if uuid.UUID(p["component_id"]) not in self.components:
+                continue
+            if self.slot_of(p) is not None and p.get("qty", 1) == 1:
+                settled.append(dict(p))
+                continue
+            for i in range(p.get("qty", 1)):
+                homeless.append({**p, "key": p["key"] if i == 0 else f"{p['key']}-{i}", "qty": 1, "slot_id": None})
+        for p in homeless:
+            slot = self.free_slot(settled, self.components[uuid.UUID(p["component_id"])])
+            settled.append({**p, "slot_id": str(slot.id) if slot else None, "locked": False})
+        return settled
 
     def usable(self, component_id: uuid.UUID) -> BuilderComponent | None:
         # The item's own switch decides; its product may be hidden from the catalog
@@ -80,35 +159,73 @@ class _Builder:
                     role=c.role,
                     price_pkr=c.component.base_price_pkr,
                     max_qty=c.max_qty,
+                    size=c.size,
+                    cutout=c.cutout_url,
                 )
                 for c in self.components.values()
                 if self.usable(c.component_product_id)
             ],
+            slots=[
+                BuilderSlotRead(
+                    id=sl.id, label=sl.label, x=sl.x, y=sl.y, size=sl.size, z=sl.z,
+                    rotation=sl.rotation, accepts_roles=sl.accepts_roles,
+                )
+                for sl in self.slots.values()
+            ],
+            art_back=self.base.builder_art_back_url,
+            art_front=self.base.builder_art_front_url,
         )
 
 
+def _slotted_piece(c: BuilderComponent, slot: BuilderSlot, *, locked: bool = False) -> dict[str, Any]:
+    return {
+        "key": secrets.token_hex(4),
+        "component_id": str(c.component_product_id),
+        "qty": 1,
+        "x": slot.x,
+        "y": slot.y,
+        "rotation": slot.rotation,
+        "z": slot.z,
+        "slot_id": str(slot.id),
+        "locked": locked,
+    }
+
+
 async def _load_builder(db: AsyncSession, base: Product) -> _Builder:
-    components = await BuilderRepository(db).list_components(base.id)
-    return _Builder(base=base, components={c.component_product_id: c for c in components})
+    repo = BuilderRepository(db)
+    components = await repo.list_components(base.id)
+    slots = await repo.list_slots(base.id, active_only=True)
+    return _Builder(
+        base=base,
+        components={c.component_product_id: c for c in components},
+        slots={sl.id: sl for sl in slots},
+    )
 
 
 def _bucket_to_read(bucket: CustomBucket, builder: _Builder, share_token: str | None = None) -> BucketRead:
     pieces: list[BucketPiece] = []
-    for p in bucket.state:
+    for p in builder.settle(bucket.state):
         c = builder.components.get(uuid.UUID(p["component_id"]))
         if not c:
             continue
+        # The slot decides where a piece sits, so a layout fix in the admin shows at once.
+        slot = builder.slot_of(p)
+        locked = bool(p.get("locked")) and slot is not None
         pieces.append(BucketPiece(
             key=p["key"],
             component_id=c.component_product_id,
             qty=p["qty"],
-            x=p["x"],
-            y=p["y"],
-            rotation=p.get("rotation", 0),
-            z=p.get("z", 0),
+            x=slot.x if slot else p["x"],
+            y=slot.y if slot else p["y"],
+            rotation=slot.rotation if slot else p.get("rotation", 0),
+            z=slot.z if slot else p.get("z", 0),
             name=c.component.name,
             image=_image(c.component),
-            unit_price_pkr=c.component.base_price_pkr,
+            unit_price_pkr=0 if locked else c.component.base_price_pkr,
+            slot_id=slot.id if slot else None,
+            locked=locked,
+            size=c.size,
+            cutout=c.cutout_url,
         ))
     components_total = sum(p.unit_price_pkr * p.qty for p in pieces)
     return BucketRead(
@@ -120,6 +237,8 @@ def _bucket_to_read(bucket: CustomBucket, builder: _Builder, share_token: str | 
         item_count=sum(p.qty for p in pieces),
         components_total_pkr=components_total,
         total_pkr=builder.base.base_price_pkr + components_total,
+        slots_total=len(builder.slots),
+        slots_free=len(builder.slots) - sum(1 for p in pieces if p.slot_id),
         share_token=share_token,
     )
 
@@ -143,7 +262,7 @@ async def create_bucket(db: AsyncSession, owner: CartOwner, builder_slug: str) -
         builder_product_id=base.id,
         owner_user_id=owner.user_id,
         share_token_hash=hash_token(token),
-        state=[],
+        state=builder.presets(),
         version=0,
         status=BucketStatus.DRAFT,
         expires_at=datetime.now(UTC) + BUCKET_TTL,
@@ -189,6 +308,8 @@ def _find(state: list[dict[str, Any]], key: str) -> dict[str, Any]:
 
 def _apply(builder: _Builder, state: list[dict[str, Any]], edit: BucketOp) -> list[dict[str, Any]]:
     """The bucket's pieces after ``edit``, or an HTTP 409 if it isn't allowed."""
+    if builder.slotted:
+        return _apply_slotted(builder, builder.settle(state), edit)
     state = [dict(p) for p in state]
     if isinstance(edit, AddOp):
         if not builder.usable(edit.component_id):
@@ -215,6 +336,41 @@ def _apply(builder: _Builder, state: list[dict[str, Any]], edit: BucketOp) -> li
         state = [p for p in state if p["key"] != edit.key]
     elif isinstance(edit, ClearOp):
         state = []
+    return state
+
+
+def _apply_slotted(builder: _Builder, state: list[dict[str, Any]], edit: BucketOp) -> list[dict[str, Any]]:
+    """``_apply`` for a builder with slots: one item per piece, each in a slot that fits."""
+    if isinstance(edit, AddOp):
+        c = builder.usable(edit.component_id)
+        if not c:
+            raise _conflict("That item can't go in this bucket")
+        for i in range(edit.qty):
+            slot = builder.free_slot(state, c, edit.slot_id if i == 0 else None)
+            if slot is None:
+                raise _conflict(f"No place left that fits {c.component.name}")
+            state.append(_slotted_piece(c, slot))
+        _check_limits(builder, state, edit.component_id)
+    elif isinstance(edit, MoveOp):
+        piece = _find(state, edit.key)
+        if piece.get("locked"):
+            raise _conflict("That item comes with the deal and stays where it is")
+        if edit.slot_id is None:
+            raise _conflict("Pick a place for it")
+        if piece.get("slot_id") != str(edit.slot_id):
+            others = [p for p in state if p["key"] != edit.key]
+            slot = builder.free_slot(others, builder.components[uuid.UUID(piece["component_id"])], edit.slot_id)
+            assert slot is not None
+            piece.update(slot_id=str(slot.id), x=slot.x, y=slot.y, rotation=slot.rotation, z=slot.z)
+    elif isinstance(edit, SetQtyOp):
+        raise _conflict("Add or remove items one at a time")
+    elif isinstance(edit, RemoveOp):
+        if _find(state, edit.key).get("locked"):
+            raise _conflict("That item comes with the deal and can't be removed")
+        state = [p for p in state if p["key"] != edit.key]
+    elif isinstance(edit, ClearOp):
+        # Back to how the bucket started: the deal's own items stay.
+        state = builder.presets()
     return state
 
 
@@ -252,17 +408,39 @@ async def add_to_cart(db: AsyncSession, owner: CartOwner, bucket_id: uuid.UUID, 
     read = _bucket_to_read(bucket, builder)
     if any(not builder.usable(p.component_id) for p in read.pieces):
         raise _conflict("Some items in this bucket are no longer available")
-    if read.item_count < builder.to_read().min_items:
-        raise _conflict(f"Add at least {builder.to_read().min_items} items first")
+    if builder.slotted and any(p.slot_id is None for p in read.pieces):
+        raise _conflict("Some items no longer fit in this bucket. Remove them first")
+    # Items that come with the deal don't count: the buyer still has to choose something.
+    min_items = builder.to_read().min_items
+    if sum(p.qty for p in read.pieces if not p.locked) < min_items:
+        raise _conflict(f"Add at least {min_items} items first")
 
+    # One line per product (and per included/chosen), however many slots it sits in.
+    components: dict[tuple[uuid.UUID, bool], dict[str, object]] = {}
+    for p in read.pieces:
+        line = components.setdefault((p.component_id, p.locked), {
+            "product_id": str(p.component_id), "name": p.name, "qty": 0,
+            "unit_price_pkr": p.unit_price_pkr, "included": p.locked,
+        })
+        line["qty"] = int(str(line["qty"])) + p.qty
     customization: dict[str, object] = {
         "bucket_id": str(bucket.id),
         "bucket_kind": builder.base.builder_kind,
-        "components": [
-            {"product_id": str(p.component_id), "name": p.name, "qty": p.qty, "unit_price_pkr": p.unit_price_pkr}
-            for p in read.pieces
-        ],
+        "components": list(components.values()),
         "components_total_pkr": read.components_total_pkr,
+        # Where everything sits, frozen now, so the shop can put it together the same way.
+        "layout": {
+            "art_back": builder.base.builder_art_back_url,
+            "art_front": builder.base.builder_art_front_url,
+            "pieces": [
+                {
+                    "slot_label": builder.slots[p.slot_id].label if p.slot_id else None,
+                    "name": p.name, "qty": p.qty, "x": p.x, "y": p.y, "z": p.z, "rotation": p.rotation,
+                    "size": p.size, "image": p.image, "cutout": p.cutout, "included": p.locked,
+                }
+                for p in sorted(read.pieces, key=lambda p: p.z)
+            ],
+        },
     }
     cart = await cart_service.add_bucket_line(db, owner, builder.base, customization)
     bucket.status = BucketStatus.IN_CART

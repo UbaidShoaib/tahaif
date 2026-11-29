@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.models.catalog import VendorApprovalStatus, VendorDocumentKind
 from app.models.order import FulfillmentStatus, OrderStatus, PaymentMethod
+from app.schemas.bucket import BucketLayout
 
 
 class FulfillmentStatusUpdate(BaseModel):
@@ -28,6 +29,9 @@ class VendorLineItem(BaseModel):
         default_factory=list,
         description="For a build-your-own hamper or bouquet: what goes in it",
         examples=[["6 × Red Rose (stem)", "1 × Kraft Paper Wrap"]],
+    )
+    bucket_layout: BucketLayout | None = Field(
+        default=None, description="For a build-your-own hamper or bouquet: where each item sits"
     )
 
 

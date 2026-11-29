@@ -86,6 +86,11 @@ class Settings(BaseSettings):
     # queue via wa.me links (ADR 0009). Turn on only with a paid WhatsApp API.
     whatsapp_api_enabled: bool = False
 
+    # Build-your-own items: remove the photo's background automatically to make the
+    # cutout drawn in the container (ADR 0016). Needs the worker's "cutout" extra
+    # (rembg); when off or missing, admins upload cutouts by hand.
+    cutout_auto_enabled: bool = False
+
     # WhatsApp ordering bot (ADR 0013): customers order in the chat, through
     # Meta's WhatsApp Cloud API directly (no Twilio). Off until a number is set up.
     whatsapp_bot_enabled: bool = False

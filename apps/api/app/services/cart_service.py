@@ -118,7 +118,17 @@ def bucket_contents(customization: dict[str, object] | None) -> list[str]:
     components = (customization or {}).get("components")
     if not isinstance(components, list):
         return []
-    return [f"{c['qty']} × {c['name']}" for c in components if isinstance(c, dict)]
+    return [
+        f"{c['qty']} × {c['name']}" + (" (included)" if c.get("included") else "")
+        for c in components
+        if isinstance(c, dict)
+    ]
+
+
+def bucket_layout(customization: dict[str, object] | None) -> dict[str, object] | None:
+    """Where each item sits in a custom bucket, as it was when it went in the cart (ADR 0016)."""
+    layout = (customization or {}).get("layout")
+    return layout if isinstance(layout, dict) else None
 
 
 def _is_bucket(item: CartItem) -> bool:

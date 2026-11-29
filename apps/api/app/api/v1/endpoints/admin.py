@@ -6,9 +6,9 @@ list and roles, the team and the activity log are admins only."""
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Header, Query, status
+from fastapi import APIRouter, BackgroundTasks, Header, Query, UploadFile, status
 from pydantic import BaseModel, Field
 
 from app.core.deps import DB, require_roles
@@ -33,6 +33,8 @@ from app.schemas.bucket import (
     BuilderComponentCreate,
     BuilderComponentUpdate,
     BuilderSettingsUpdate,
+    BuilderSlotCreate,
+    BuilderSlotUpdate,
 )
 from app.schemas.catalog import (
     AdminCategoryRead,
@@ -406,6 +408,99 @@ async def remove_builder_component(
 ) -> AdminBuilderConfig:
     """Take the item out. Buckets already in carts keep their copy of it."""
     return await builder_admin_service.remove_component(db, admin, product_id, component_id)
+
+
+# ── Builder slots, artwork and cutouts (ADR 0016) ───────────────────────────
+
+ArtLayer = Literal["back", "front"]
+
+
+@router.post(
+    "/products/{product_id}/builder/slots",
+    response_model=AdminBuilderConfig,
+    status_code=status.HTTP_201_CREATED,
+    responses={409: {"description": "Not a builder yet, or the preset item doesn't fit the slot"}},
+)
+async def add_builder_slot(
+    product_id: uuid.UUID, body: BuilderSlotCreate, admin: AdminUser, db: DB
+) -> AdminBuilderConfig:
+    """Add a place in the container. With any slot defined, items snap into slots
+    instead of being placed freely. A preset item makes the builder a deal."""
+    return await builder_admin_service.add_slot(db, admin, product_id, body)
+
+
+@router.patch(
+    "/products/{product_id}/builder/slots/{slot_id}",
+    response_model=AdminBuilderConfig,
+    responses={409: {"description": "The preset item isn't in this builder or doesn't fit"}},
+)
+async def update_builder_slot(
+    product_id: uuid.UUID, slot_id: uuid.UUID, body: BuilderSlotUpdate, admin: AdminUser, db: DB
+) -> AdminBuilderConfig:
+    """Move or resize a slot, or change what it starts with. Open buckets follow at once."""
+    return await builder_admin_service.update_slot(db, admin, product_id, slot_id, body)
+
+
+@router.delete("/products/{product_id}/builder/slots/{slot_id}", response_model=AdminBuilderConfig)
+async def remove_builder_slot(
+    product_id: uuid.UUID, slot_id: uuid.UUID, admin: AdminUser, db: DB
+) -> AdminBuilderConfig:
+    """Remove a slot. Items sitting in it in open buckets move to another place that fits."""
+    return await builder_admin_service.remove_slot(db, admin, product_id, slot_id)
+
+
+@router.post(
+    "/products/{product_id}/builder/art/{layer}",
+    response_model=AdminBuilderConfig,
+    responses={415: {"description": "Not an image, or the front layer isn't a transparent PNG/WebP"}},
+)
+async def upload_builder_art(
+    product_id: uuid.UUID, layer: ArtLayer, file: UploadFile, admin: AdminUser, db: DB
+) -> AdminBuilderConfig:
+    """Upload the container picture (max 10 MB, square). `back` sits behind the items;
+    `front` is the rim drawn over them and must be a transparent PNG or WebP."""
+    return await builder_admin_service.upload_art(db, admin, product_id, layer, file)
+
+
+@router.delete("/products/{product_id}/builder/art/{layer}", response_model=AdminBuilderConfig)
+async def remove_builder_art(
+    product_id: uuid.UUID, layer: ArtLayer, admin: AdminUser, db: DB
+) -> AdminBuilderConfig:
+    """Go back to the built-in drawing for this layer."""
+    return await builder_admin_service.remove_art(db, admin, product_id, layer)
+
+
+@router.post(
+    "/products/{product_id}/builder/components/{component_id}/cutout",
+    response_model=AdminBuilderConfig,
+    responses={415: {"description": "Not a transparent PNG or WebP"}},
+)
+async def upload_builder_cutout(
+    product_id: uuid.UUID, component_id: uuid.UUID, file: UploadFile, admin: AdminUser, db: DB
+) -> AdminBuilderConfig:
+    """Upload the item with its background removed (transparent PNG/WebP, max 10 MB)."""
+    return await builder_admin_service.upload_cutout(db, admin, product_id, component_id, file)
+
+
+@router.post(
+    "/products/{product_id}/builder/components/{component_id}/cutout/generate",
+    response_model=AdminBuilderConfig,
+    responses={409: {"description": "Automatic cutouts are off, or the product has no photo"}},
+)
+async def generate_builder_cutout(
+    product_id: uuid.UUID, component_id: uuid.UUID, admin: AdminUser, db: DB
+) -> AdminBuilderConfig:
+    """Queue automatic background removal of the item's main photo. `cutout_status`
+    goes `pending`, then `ready` or `failed` within about a minute."""
+    return await builder_admin_service.request_cutout(db, admin, product_id, component_id)
+
+
+@router.delete("/products/{product_id}/builder/components/{component_id}/cutout", response_model=AdminBuilderConfig)
+async def remove_builder_cutout(
+    product_id: uuid.UUID, component_id: uuid.UUID, admin: AdminUser, db: DB
+) -> AdminBuilderConfig:
+    """Drop the cutout; the item is drawn as a photo tile again."""
+    return await builder_admin_service.remove_cutout(db, admin, product_id, component_id)
 
 
 # ── Exchange rates ───────────────────────────────────────────────────────────

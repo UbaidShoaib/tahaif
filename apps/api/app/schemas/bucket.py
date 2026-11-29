@@ -7,6 +7,9 @@ from pydantic import BaseModel, Field
 # screen size shows the same arrangement.
 Coord = Annotated[float, Field(ge=0, le=1)]
 
+# How much room an item takes and a slot offers: an item fits a slot of its size or larger.
+SizeValue = Literal["s", "m", "l"]
+
 
 class BuilderComponentRead(BaseModel):
     product_id: uuid.UUID
@@ -15,6 +18,21 @@ class BuilderComponentRead(BaseModel):
     role: str
     price_pkr: int
     max_qty: int
+    size: str = "m"
+    cutout: str | None = Field(default=None, description="The item with its background removed, if there is one")
+
+
+class BuilderSlotRead(BaseModel):
+    """One place in the container. It holds one item of its size or smaller."""
+
+    id: uuid.UUID
+    label: str
+    x: float
+    y: float
+    size: str
+    z: int
+    rotation: float
+    accepts_roles: list[str] | None = Field(description="null = any role")
 
 
 class BuilderRead(BaseModel):
@@ -27,6 +45,11 @@ class BuilderRead(BaseModel):
     min_items: int
     max_items: int | None
     components: list[BuilderComponentRead]
+    slots: list[BuilderSlotRead] = Field(
+        default_factory=list, description="Empty = free placement; otherwise items snap into these places"
+    )
+    art_back: str | None = Field(default=None, description="Container artwork drawn behind the items")
+    art_front: str | None = Field(default=None, description="Container rim drawn over the items")
 
 
 class BucketPiece(BaseModel):
@@ -39,7 +62,11 @@ class BucketPiece(BaseModel):
     z: int = 0
     name: str
     image: str | None
-    unit_price_pkr: int
+    unit_price_pkr: int = Field(description="0 for an item that is included in the deal")
+    slot_id: uuid.UUID | None = Field(default=None, description="null = not in a slot (free placement, or doesn't fit)")
+    locked: bool = Field(default=False, description="Included in the deal: can't be moved or removed")
+    size: str = "m"
+    cutout: str | None = None
 
 
 class BucketRead(BaseModel):
@@ -51,11 +78,35 @@ class BucketRead(BaseModel):
     item_count: int
     components_total_pkr: int
     total_pkr: int
+    slots_total: int = Field(default=0, description="Places in the container; 0 = free placement")
+    slots_free: int = 0
     share_token: str | None = Field(
         default=None,
         description="Only returned when the bucket is created. It is the edit link's secret; "
         "anyone holding it can edit the bucket.",
     )
+
+
+class BucketLayoutPiece(BaseModel):
+    slot_label: str | None = Field(default=None, examples=["Back left"])
+    name: str
+    qty: int = 1
+    x: float
+    y: float
+    z: int = 0
+    rotation: float = 0
+    size: str = "m"
+    image: str | None = None
+    cutout: str | None = None
+    included: bool = False
+
+
+class BucketLayout(BaseModel):
+    """How a build-your-own bucket was arranged when it was ordered: the assembly guide."""
+
+    art_back: str | None = None
+    art_front: str | None = None
+    pieces: list[BucketLayoutPiece] = Field(default_factory=list)
 
 
 class BucketCreate(BaseModel):
@@ -70,13 +121,17 @@ class AddOp(BaseModel):
     qty: int = Field(default=1, ge=1, le=50)
     x: Coord = 0.5
     y: Coord = 0.5
+    slot_id: uuid.UUID | None = Field(
+        default=None, description="Where to put it in a builder with slots; omitted = the first free place that fits"
+    )
 
 
 class MoveOp(BaseModel):
     op: Literal["move"]
     key: str = Field(max_length=32)
-    x: Coord
-    y: Coord
+    x: Coord = 0.5
+    y: Coord = 0.5
+    slot_id: uuid.UUID | None = Field(default=None, description="Required in a builder with slots")
     rotation: float = Field(default=0, ge=-360, le=360)
     z: int = Field(default=0, ge=0, le=1000)
 
@@ -128,6 +183,52 @@ class BuilderComponentUpdate(BaseModel):
     max_qty: int | None = Field(default=None, ge=1, le=100)
     sort_order: int | None = Field(default=None, ge=0, le=1000)
     is_active: bool | None = None
+    size: SizeValue | None = None
+
+
+class BuilderSlotCreate(BaseModel):
+    label: str = Field(min_length=1, max_length=60, examples=["Back left"])
+    x: Coord
+    y: Coord
+    size: SizeValue = "m"
+    z: int = Field(default=0, ge=0, le=1000, description="Higher is drawn in front")
+    rotation: float = Field(default=0, ge=-180, le=180)
+    accepts_roles: list[RoleValue] | None = Field(default=None, description="null = any role")
+    preset_component_id: uuid.UUID | None = Field(
+        default=None, description="Product put here when a bucket is started; must be an item of this builder"
+    )
+    preset_locked: bool = Field(default=False, description="True = included in the deal; the buyer can't remove it")
+
+
+class BuilderSlotUpdate(BaseModel):
+    """Only the fields sent are changed; send `preset_component_id: null` to empty the slot."""
+
+    label: str | None = Field(default=None, min_length=1, max_length=60)
+    x: Coord | None = None
+    y: Coord | None = None
+    size: SizeValue | None = None
+    z: int | None = Field(default=None, ge=0, le=1000)
+    rotation: float | None = Field(default=None, ge=-180, le=180)
+    accepts_roles: list[RoleValue] | None = None
+    preset_component_id: uuid.UUID | None = None
+    preset_locked: bool | None = None
+    sort_order: int | None = Field(default=None, ge=0, le=1000)
+    is_active: bool | None = None
+
+
+class AdminBuilderSlotRead(BaseModel):
+    id: uuid.UUID
+    label: str
+    x: float
+    y: float
+    size: str
+    z: int
+    rotation: float
+    accepts_roles: list[str] | None
+    preset_component_id: uuid.UUID | None
+    preset_locked: bool
+    sort_order: int
+    is_active: bool
 
 
 class AdminBuilderComponentRead(BaseModel):
@@ -144,6 +245,10 @@ class AdminBuilderComponentRead(BaseModel):
     max_qty: int
     sort_order: int
     is_active: bool
+    size: str
+    cutout: str | None
+    cutout_source: str | None = Field(description="auto = background removed by the system; manual = uploaded")
+    cutout_status: str = Field(description="none, pending, ready or failed")
 
 
 class AdminBuilderConfig(BaseModel):
@@ -152,7 +257,10 @@ class AdminBuilderConfig(BaseModel):
     builder_kind: str | None
     min_items: int
     max_items: int | None
+    art_back: str | None
+    art_front: str | None
     components: list[AdminBuilderComponentRead]
+    slots: list[AdminBuilderSlotRead]
 
 
 class AdminBuilderSummary(BaseModel):

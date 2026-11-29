@@ -183,6 +183,9 @@ class Product(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     builder_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
     builder_min_items: Mapped[int | None] = mapped_column(Integer, nullable=True)
     builder_max_items: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Container artwork: drawn behind the items, and the rim drawn over them (ADR 0016).
+    builder_art_back_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    builder_art_front_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
 
     vendor: Mapped["Vendor"] = relationship(back_populates="products")
     images: Mapped[list["ProductImage"]] = relationship(back_populates="product", cascade="all, delete-orphan", order_by="ProductImage.sort_order")

@@ -196,3 +196,187 @@ async def test_checkout_keeps_bucket_price_and_contents(client: AsyncClient, db:
     assert order["subtotal_pkr"] == 50000 + 3 * 25000 + 35000
     [item] = order["items"]
     assert item["bucket_contents"] == ["3 × Rose", "1 × Lily"]
+
+
+# ── Slots and deals (ADR 0016) ───────────────────────────────────────────────
+
+async def _make_deal(db: AsyncSession) -> tuple[_Ref, dict[str, _Ref], dict[str, uuid.UUID]]:
+    """A hamper (PKR 800) with a large, a medium and two small places.
+
+    The large place comes with a teddy (locked: part of the deal); the medium one
+    starts with a candle the buyer may swap out. Chocolates are small.
+    """
+    from app.models.bucket import BuilderSlot
+
+    city = await _make_city(db)
+    vendor = await _make_vendor(db, city)
+    s = uuid.uuid4().hex[:6]
+    base = Product(
+        vendor_id=vendor.id, name="Deal Hamper", slug=f"deal-{s}", base_price_pkr=80000,
+        builder_kind=BuilderKind.HAMPER, builder_min_items=1, builder_max_items=None,
+    )
+    teddy = Product(vendor_id=vendor.id, name="Teddy", slug=f"teddy-{s}", base_price_pkr=90000)
+    candle = Product(vendor_id=vendor.id, name="Candle", slug=f"candle-{s}", base_price_pkr=40000)
+    choc = Product(vendor_id=vendor.id, name="Chocolate", slug=f"choc-{s}", base_price_pkr=20000)
+    db.add_all([base, teddy, candle, choc])
+    await db.flush()
+    db.add_all([
+        BuilderComponent(builder_product_id=base.id, component_product_id=teddy.id, size="l", max_qty=5),
+        BuilderComponent(builder_product_id=base.id, component_product_id=candle.id, size="m", max_qty=5),
+        BuilderComponent(builder_product_id=base.id, component_product_id=choc.id, size="s", max_qty=5),
+    ])
+    slots = {
+        "large": BuilderSlot(
+            builder_product_id=base.id, label="Back", x=0.5, y=0.4, size="l", z=1, sort_order=0,
+            preset_component_id=teddy.id, preset_locked=True,
+        ),
+        "medium": BuilderSlot(
+            builder_product_id=base.id, label="Middle", x=0.3, y=0.6, size="m", z=2, sort_order=1,
+            preset_component_id=candle.id,
+        ),
+        "small_a": BuilderSlot(builder_product_id=base.id, label="Front left", x=0.3, y=0.8, size="s", z=3, sort_order=2),
+        "small_b": BuilderSlot(builder_product_id=base.id, label="Front right", x=0.7, y=0.8, size="s", z=3, sort_order=3),
+    }
+    db.add_all(slots.values())
+    db.add(ProductCity(product_id=base.id, city_id=city.id, delivery_fee_pkr=25000))
+    await db.commit()
+    items = {"teddy": _Ref(teddy.id, teddy.slug), "candle": _Ref(candle.id, candle.slug), "choc": _Ref(choc.id, choc.slug)}
+    return _Ref(base.id, base.slug, city.id), items, {k: v.id for k, v in slots.items()}
+
+
+def _by_name(body: dict, name: str) -> list[dict]:  # type: ignore[type-arg]
+    return [p for p in body["pieces"] if p["name"] == name]
+
+
+@pytest.mark.asyncio
+async def test_deal_starts_with_presets_and_included_items_are_free(client: AsyncClient, db: AsyncSession) -> None:
+    base, _, slots = await _make_deal(db)
+    bucket_id, token = await _start(client, base)
+    body = (await client.get(f"/api/v1/buckets/{bucket_id}?t={token}")).json()
+
+    assert len(body["builder"]["slots"]) == 4
+    assert (body["slots_total"], body["slots_free"]) == (4, 2)
+    [teddy] = _by_name(body, "Teddy")
+    [candle] = _by_name(body, "Candle")
+    assert (teddy["locked"], teddy["unit_price_pkr"], teddy["slot_id"]) == (True, 0, str(slots["large"]))
+    assert (teddy["x"], teddy["y"], teddy["size"]) == (0.5, 0.4, "l")
+    assert (candle["locked"], candle["unit_price_pkr"]) == (False, 40000)
+    # The teddy is covered by the deal price; the suggested candle is paid for.
+    assert body["total_pkr"] == 80000 + 40000
+
+
+@pytest.mark.asyncio
+async def test_items_go_in_places_that_fit_until_the_bucket_is_full(client: AsyncClient, db: AsyncSession) -> None:
+    base, items, slots = await _make_deal(db)
+    bucket_id, token = await _start(client, base)
+
+    # No slot named: the snuggest free one is used.
+    body = (await _edit(client, bucket_id, token, {"op": "add", "component_id": str(items["choc"].id)})).json()
+    assert _by_name(body, "Chocolate")[0]["slot_id"] == str(slots["small_a"])
+
+    # A medium item doesn't fit a small place, and the large one is taken.
+    resp = await _edit(client, bucket_id, token, {"op": "add", "component_id": str(items["candle"].id)})
+    assert resp.status_code == 409 and "No place left" in resp.json()["detail"]
+    resp = await _edit(
+        client, bucket_id, token,
+        {"op": "add", "component_id": str(items["candle"].id), "slot_id": str(slots["small_b"])},
+    )
+    assert resp.status_code == 409 and "doesn't fit" in resp.json()["detail"]
+
+    body = (await _edit(
+        client, bucket_id, token,
+        {"op": "add", "component_id": str(items["choc"].id), "slot_id": str(slots["small_b"])},
+    )).json()
+    assert body["slots_free"] == 0
+    resp = await _edit(client, bucket_id, token, {"op": "add", "component_id": str(items["choc"].id)})
+    assert resp.status_code == 409
+
+    # Quantities don't exist here: one item, one place.
+    key = _by_name(body, "Chocolate")[0]["key"]
+    assert (await _edit(client, bucket_id, token, {"op": "set_qty", "key": key, "qty": 2})).status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_moving_and_removing_respects_locks_and_occupancy(client: AsyncClient, db: AsyncSession) -> None:
+    base, items, slots = await _make_deal(db)
+    bucket_id, token = await _start(client, base)
+    body = (await _edit(client, bucket_id, token, {"op": "add", "component_id": str(items["choc"].id)})).json()
+    teddy, candle, choc = (_by_name(body, n)[0]["key"] for n in ("Teddy", "Candle", "Chocolate"))
+
+    # The included teddy stays put.
+    assert (await _edit(client, bucket_id, token, {"op": "remove", "key": teddy})).status_code == 409
+    resp = await _edit(client, bucket_id, token, {"op": "move", "key": teddy, "slot_id": str(slots["small_b"])})
+    assert resp.status_code == 409
+
+    # A chocolate can hop to the other small place, but not onto the candle.
+    body = (await _edit(client, bucket_id, token, {"op": "move", "key": choc, "slot_id": str(slots["small_b"])})).json()
+    moved = _by_name(body, "Chocolate")[0]
+    assert (moved["slot_id"], moved["x"]) == (str(slots["small_b"]), 0.7)
+    resp = await _edit(client, bucket_id, token, {"op": "move", "key": choc, "slot_id": str(slots["medium"])})
+    assert resp.status_code == 409 and "taken" in resp.json()["detail"]
+
+    # The suggested candle can go, freeing a place a chocolate also fits in.
+    body = (await _edit(client, bucket_id, token, {"op": "remove", "key": candle})).json()
+    assert body["slots_free"] == 2
+    body = (await _edit(client, bucket_id, token, {"op": "move", "key": choc, "slot_id": str(slots["medium"])})).json()
+    assert _by_name(body, "Chocolate")[0]["slot_id"] == str(slots["medium"])
+
+    # Clear puts the deal back as it started.
+    body = (await _edit(client, bucket_id, token, {"op": "clear"})).json()
+    assert sorted(p["name"] for p in body["pieces"]) == ["Candle", "Teddy"]
+
+
+@pytest.mark.asyncio
+async def test_deal_checkout_keeps_the_layout_for_the_shop(client: AsyncClient, db: AsyncSession) -> None:
+    base, items, _ = await _make_deal(db)
+    bucket_id, token = await _start(client, base)
+    candle = _by_name((await client.get(f"/api/v1/buckets/{bucket_id}?t={token}")).json(), "Candle")[0]["key"]
+    await _edit(client, bucket_id, token, {"op": "remove", "key": candle})
+
+    # Only the included teddy is left: the buyer still has to choose something.
+    assert (await client.post(f"/api/v1/buckets/{bucket_id}/cart?t={token}")).status_code == 409
+
+    await _edit(client, bucket_id, token, {"op": "add", "component_id": str(items["choc"].id), "qty": 2})
+    cart = (await client.post(f"/api/v1/buckets/{bucket_id}/cart?t={token}")).json()
+    assert cart["items"][0]["line_total_pkr"] == 80000 + 2 * 20000
+
+    with patch("app.workers.notification_tasks.enqueue_order_confirmation", new_callable=AsyncMock):
+        resp = await client.post(
+            "/api/v1/checkout/place",
+            json=_place_body(str(base.city_id), contact_email="b@example.com", contact_phone="+447700900123"),
+            headers={"X-Cart-Token": cart["guest_token"], "Idempotency-Key": str(uuid.uuid4())},
+        )
+    assert resp.status_code == 201, resp.text
+    [item] = resp.json()["items"]
+    assert item["bucket_contents"] == ["1 × Teddy (included)", "2 × Chocolate"]
+    layout = item["bucket_layout"]["pieces"]
+    assert [(p["slot_label"], p["name"], p["included"]) for p in layout] == [
+        ("Back", "Teddy", True), ("Front left", "Chocolate", False), ("Front right", "Chocolate", False),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_pieces_placed_before_slots_existed_are_settled(client: AsyncClient, db: AsyncSession) -> None:
+    from app.models.bucket import BuilderSlot
+
+    base, rose, lily = await _make_builder(db)
+    bucket_id, token = await _start(client, base)
+    await _edit(client, bucket_id, token, {"op": "add", "component_id": str(rose.id), "qty": 2})
+    await _edit(client, bucket_id, token, {"op": "add", "component_id": str(lily.id)})
+
+    # The admin now gives the bouquet two places: two stems find a home, one is left over.
+    db.add_all([
+        BuilderSlot(builder_product_id=base.id, label="Left", x=0.3, y=0.5, size="m", sort_order=0),
+        BuilderSlot(builder_product_id=base.id, label="Right", x=0.7, y=0.5, size="m", sort_order=1),
+    ])
+    await db.commit()
+
+    body = (await client.get(f"/api/v1/buckets/{bucket_id}?t={token}")).json()
+    assert [p["qty"] for p in body["pieces"]] == [1, 1, 1]
+    loose = [p for p in body["pieces"] if p["slot_id"] is None]
+    assert [p["name"] for p in loose] == ["Lily"]
+    resp = await client.post(f"/api/v1/buckets/{bucket_id}/cart?t={token}")
+    assert resp.status_code == 409 and "no longer fit" in resp.json()["detail"]
+
+    await _edit(client, bucket_id, token, {"op": "remove", "key": loose[0]["key"]})
+    assert (await client.post(f"/api/v1/buckets/{bucket_id}/cart?t={token}")).status_code == 201

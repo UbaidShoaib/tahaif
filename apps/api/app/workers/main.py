@@ -14,6 +14,7 @@ from arq.connections import RedisSettings
 from app.core.config import get_settings
 from app.core.db import AsyncSessionLocal
 from app.services.reminder_service import send_due_reminders, today_utc
+from app.workers.cutout_tasks import generate_pending_cutouts
 from app.workers.fx_rate_worker import refresh_fx_rates
 from app.workers.outbox_worker import drain_pending
 
@@ -38,6 +39,13 @@ async def refresh_fx(ctx: dict[Any, Any], *_args: Any, **_kwargs: Any) -> int:  
         return await refresh_fx_rates(db)
 
 
+async def make_cutouts(ctx: dict[Any, Any], *_args: Any, **_kwargs: Any) -> int:  # noqa: ARG001 — arq passes ctx
+    if not get_settings().cutout_auto_enabled:
+        return 0
+    async with AsyncSessionLocal() as db:
+        return await generate_pending_cutouts(db)
+
+
 class WorkerSettings:
     redis_settings = RedisSettings.from_dsn(str(get_settings().redis_url))
     functions: list[Any] = []
@@ -49,5 +57,7 @@ class WorkerSettings:
         # Occasion reminders at 07:00 UTC: morning in the UK, midday in the Gulf and
         # Pakistan, early for North America. Each reminder is sent once (logged).
         cron(send_reminders, hour={7}, minute={0}, timeout=600),
+        # Background removal for build-your-own items (ADR 0016): every 30 seconds.
+        cron(make_cutouts, second={5, 35}, timeout=240),
     ]
     job_timeout = 300

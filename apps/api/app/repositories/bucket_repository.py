@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy.sql import Select
 
-from app.models.bucket import BuilderComponent, CustomBucket
+from app.models.bucket import BuilderComponent, BuilderSlot, CustomBucket
 from app.models.catalog import Product
 
 
@@ -30,6 +30,50 @@ class BuilderRepository:
         )
         return list(result.scalars())
 
+    async def list_slots(self, builder_product_id: uuid.UUID, *, active_only: bool = False) -> list[BuilderSlot]:
+        query = (
+            select(BuilderSlot)
+            .where(BuilderSlot.builder_product_id == builder_product_id)
+            .order_by(BuilderSlot.sort_order, BuilderSlot.label)
+        )
+        if active_only:
+            query = query.where(BuilderSlot.is_active.is_(True))
+        return list((await self._db.execute(query)).scalars())
+
+    async def get_slot(self, builder_product_id: uuid.UUID, slot_id: uuid.UUID) -> BuilderSlot | None:
+        result = await self._db.execute(
+            select(BuilderSlot).where(
+                BuilderSlot.id == slot_id, BuilderSlot.builder_product_id == builder_product_id
+            )
+        )
+        return result.scalar_one_or_none()
+
+    async def add_slot(self, **kwargs: object) -> BuilderSlot:
+        slot = BuilderSlot(**kwargs)
+        self._db.add(slot)
+        await self._db.flush()
+        return slot
+
+    async def delete_slot(self, slot: BuilderSlot) -> None:
+        await self._db.delete(slot)
+        await self._db.flush()
+
+    async def get_component_by_id(self, component_id: uuid.UUID) -> BuilderComponent | None:
+        result = await self._db.execute(
+            select(BuilderComponent)
+            .where(BuilderComponent.id == component_id)
+            .options(selectinload(BuilderComponent.component).selectinload(Product.images))
+        )
+        return result.scalar_one_or_none()
+
+    async def list_pending_cutouts(self, limit: int) -> list[BuilderComponent]:
+        result = await self._db.execute(
+            select(BuilderComponent)
+            .where(BuilderComponent.cutout_status == "pending")
+            .options(selectinload(BuilderComponent.component).selectinload(Product.images))
+            .limit(limit)
+        )
+        return list(result.scalars())
 
     async def get_base(self, product_id: uuid.UUID) -> Product | None:
         result = await self._db.execute(

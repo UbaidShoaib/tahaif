@@ -163,3 +163,97 @@ async def test_hidden_product_can_be_a_builder_only_item(client: AsyncClient, db
 
     builder = (await client.get(f"/api/v1/builders/{shop.base_slug}")).json()
     assert [c["name"] for c in builder["components"]] == ["Single stem"]
+
+
+# ── Slots, artwork and cutouts (ADR 0016) ────────────────────────────────────
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
+
+
+async def _builder_with_items(client: AsyncClient, db: AsyncSession) -> tuple[_Shop, dict[str, str], str, dict[str, str]]:
+    shop = await _shop(db)
+    auth = await _admin(client, db)
+    url = f"/api/v1/admin/products/{shop.base}/builder"
+    await client.put(url, json={"builder_kind": "hamper", "min_items": 1}, headers=auth)
+    await client.post(f"{url}/components", json={"component_product_id": str(shop.rose)}, headers=auth)
+    resp = await client.post(f"{url}/components", json={"component_product_id": str(shop.lily)}, headers=auth)
+    ids = {c["name"]: c["id"] for c in resp.json()["components"]}
+    return shop, auth, url, ids
+
+
+@pytest.mark.asyncio
+async def test_slots_and_presets(client: AsyncClient, db: AsyncSession) -> None:
+    shop, auth, url, ids = await _builder_with_items(client, db)
+    # Roses are large here; lilies stay medium.
+    resp = await client.patch(f"{url}/components/{ids['Roses']}", json={"size": "l"}, headers=auth)
+    assert resp.json()["components"][0]["size"] == "l"
+
+    slot = {"label": "Front", "x": 0.5, "y": 0.8, "size": "m"}
+    # A preset has to be one of the builder's items, and fit.
+    resp = await client.post(f"{url}/slots", json={**slot, "preset_component_id": str(shop.other_shop_item)}, headers=auth)
+    assert resp.status_code == 409
+    resp = await client.post(f"{url}/slots", json={**slot, "preset_component_id": str(shop.rose)}, headers=auth)
+    assert resp.status_code == 409 and "too big" in resp.json()["detail"]
+    resp = await client.post(f"{url}/slots", json={**slot, "x": 1.5}, headers=auth)
+    assert resp.status_code == 422
+
+    resp = await client.post(
+        f"{url}/slots", json={**slot, "preset_component_id": str(shop.lily), "preset_locked": True}, headers=auth
+    )
+    assert resp.status_code == 201, resp.text
+    [made] = resp.json()["slots"]
+    assert (made["label"], made["preset_locked"], made["sort_order"]) == ("Front", True, 0)
+
+    # Buyers now start with the lily in place, as part of the deal.
+    bucket = (await client.post("/api/v1/buckets", json={"builder_slug": shop.base_slug})).json()
+    assert [(p["name"], p["locked"]) for p in bucket["pieces"]] == [("Lilies", True)]
+
+    # Emptying the preset also drops the lock; moving the slot moves open buckets' items.
+    resp = await client.patch(
+        f"{url}/slots/{made['id']}", json={"preset_component_id": None, "x": 0.2}, headers=auth
+    )
+    [changed] = resp.json()["slots"]
+    assert (changed["preset_component_id"], changed["preset_locked"], changed["x"]) == (None, False, 0.2)
+    seen = (await client.get(f"/api/v1/buckets/{bucket['id']}?t={bucket['share_token']}")).json()
+    assert seen["pieces"][0]["x"] == 0.2
+
+    resp = await client.delete(f"{url}/slots/{made['id']}", headers=auth)
+    assert resp.json()["slots"] == []
+    assert (await client.delete(f"{url}/slots/{made['id']}", headers=auth)).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_artwork_and_cutout_uploads(client: AsyncClient, db: AsyncSession) -> None:
+    from unittest.mock import patch
+
+    shop, auth, url, ids = await _builder_with_items(client, db)
+
+    def stored(key: str, data: bytes, content_type: str) -> str:  # noqa: ARG001
+        return f"https://cdn.test/{key}"
+
+    with patch("app.integrations.s3_client._upload_sync", side_effect=stored):
+        resp = await client.post(f"{url}/art/back", files={"file": ("b.jpg", b"jpeg", "image/jpeg")}, headers=auth)
+        assert resp.status_code == 200, resp.text
+        assert f"products/{shop.base}/art-back-" in resp.json()["art_back"]
+        # The rim is drawn over the items, so it must be able to be see-through.
+        resp = await client.post(f"{url}/art/front", files={"file": ("f.jpg", b"jpeg", "image/jpeg")}, headers=auth)
+        assert resp.status_code == 415
+        resp = await client.post(f"{url}/art/front", files={"file": ("f.png", PNG, "image/png")}, headers=auth)
+        assert resp.json()["art_front"].endswith(".png")
+
+        cut = f"{url}/components/{ids['Roses']}/cutout"
+        assert (await client.post(cut, files={"file": ("c.jpg", b"jpeg", "image/jpeg")}, headers=auth)).status_code == 415
+        resp = await client.post(cut, files={"file": ("c.png", PNG, "image/png")}, headers=auth)
+        rose = resp.json()["components"][0]
+        assert (rose["cutout_source"], rose["cutout_status"]) == ("manual", "ready")
+        assert f"products/{shop.rose}/cutout-" in rose["cutout"]
+
+    builder = (await client.get(f"/api/v1/builders/{shop.base_slug}")).json()
+    assert builder["art_front"] and builder["components"][0]["cutout"] == rose["cutout"]
+
+    # Automatic cutouts are off by default.
+    assert (await client.post(f"{cut}/generate", headers=auth)).status_code == 409
+    resp = await client.delete(cut, headers=auth)
+    assert resp.json()["components"][0]["cutout_status"] == "none"
+    resp = await client.delete(f"{url}/art/front", headers=auth)
+    assert resp.json()["art_front"] is None

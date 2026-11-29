@@ -49,6 +49,7 @@ from app.services.cart_service import (
     _unit_price,
     bucket_contents,
     bucket_id_of,
+    bucket_layout,
 )
 
 logger = structlog.get_logger()
@@ -521,6 +522,7 @@ def _order_to_read(order: Order) -> OrderRead:
             note_content_type=i.note_content_type,
             can_edit_note=note_service.can_edit_note(order, i),
             bucket_contents=bucket_contents(i.customization),
+            bucket_layout=bucket_layout(i.customization),
         )
         for i in order.items
     ]
