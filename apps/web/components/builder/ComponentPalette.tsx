@@ -3,7 +3,7 @@
 import { useDraggable } from "@dnd-kit/core";
 import { Plus } from "lucide-react";
 import { Price } from "@/components/money/Price";
-import { remainingFor, type Bucket, type BuilderComponent } from "@/lib/buckets";
+import { remainingFor, SIZE_LABELS, type Bucket, type BuilderComponent } from "@/lib/buckets";
 import { cn } from "@/lib/utils";
 import { PieceImage } from "./PieceImage";
 
@@ -18,11 +18,13 @@ const ROLE_LABELS: Record<string, string> = {
 function PaletteItem({
   component,
   left,
+  showSize,
   disabled,
   onAdd,
 }: {
   component: BuilderComponent;
   left: number;
+  showSize: boolean;
   disabled: boolean;
   onAdd: () => void;
 }) {
@@ -50,7 +52,15 @@ function PaletteItem({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{component.name}</span>
-        <Price pkr={component.price_pkr} className="text-xs text-muted-foreground" />
+        <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <Price pkr={component.price_pkr} />
+          {showSize && (
+            <span className="rounded-full border px-1.5">
+              {/* When nothing that size is free, say so rather than just greying out. */}
+              {left === 0 ? "No space" : SIZE_LABELS[component.size]}
+            </span>
+          )}
+        </span>
       </span>
       {/* Tap-to-add: the main way in on phones, and the keyboard path everywhere. */}
       <button
@@ -91,6 +101,7 @@ export function ComponentPalette({
                   key={c.product_id}
                   component={c}
                   left={remainingFor(bucket, c)}
+                  showSize={bucket.builder.slots.length > 0}
                   disabled={disabled}
                   onAdd={() => onAdd(c.product_id)}
                 />

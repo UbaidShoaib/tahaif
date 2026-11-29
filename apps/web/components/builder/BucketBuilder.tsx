@@ -8,14 +8,18 @@ import {
   KeyboardSensor,
   PointerSensor,
   TouchSensor,
+  closestCenter,
+  pointerWithin,
+  rectIntersection,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { MessageCircle, ShoppingBag, Wifi, WifiOff } from "lucide-react";
 import { useBucketSocket } from "@/hooks/useBucketSocket";
-import { bucketsApi, bucketShareUrl, clamp01, visiblePieces, type BucketEdit } from "@/lib/buckets";
+import { bucketsApi, bucketShareUrl, clamp01, groupPieces, visiblePieces, type BucketEdit } from "@/lib/buckets";
 import { ApiError } from "@/lib/api";
 import { syncGuestCartToken } from "@/lib/guest-cart";
 import { useAuthStore } from "@/stores/auth.store";
@@ -28,7 +32,21 @@ import { QuantityStepper } from "@/components/ui/quantity-stepper";
 import { toast } from "@/components/ui/toast";
 import { BucketCanvas, CANVAS_ID } from "./BucketCanvas";
 import { ComponentPalette } from "./ComponentPalette";
-import { PieceImage } from "./PieceImage";
+import { PieceImage, PieceVisual } from "./PieceImage";
+
+/**
+ * Where a drag lands. Inside the canvas, the nearest place that takes the item
+ * wins (places that don't fit are switched off, so they're never chosen), which
+ * makes items snap; with no such place, or with free placement, it's the canvas.
+ */
+const snapToSlot: CollisionDetection = (args) => {
+  const within = args.pointerCoordinates ? pointerWithin(args) : rectIntersection(args);
+  const canvas = within.filter((c) => c.id === CANVAS_ID);
+  if (canvas.length === 0) return [];
+  const slots = args.droppableContainers.filter((c) => String(c.id).startsWith("slot:") && !c.disabled);
+  const nearest = slots.length ? closestCenter({ ...args, droppableContainers: slots }) : [];
+  return nearest.length ? nearest.slice(0, 1) : canvas;
+};
 
 export function BucketBuilder({ bucketId, shareToken }: { bucketId: string; shareToken: string }) {
   const router = useRouter();
@@ -36,7 +54,7 @@ export function BucketBuilder({ bucketId, shareToken }: { bucketId: string; shar
   const name = user?.full_name?.split(" ")[0] || "Guest";
   const { send, sendCursor } = useBucketSocket(bucketId, shareToken, name);
   const { bucket, pending, editors, cursors, you, connection, lastReject } = useBucketStore();
-  const [dragImage, setDragImage] = useState<string | null | undefined>(undefined);
+  const [dragging, setDragging] = useState<{ image: string | null; cutout: string | null } | null>(null);
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
@@ -49,7 +67,10 @@ export function BucketBuilder({ bucketId, shareToken }: { bucketId: string; shar
     useSensor(KeyboardSensor),
   );
 
-  const pieces = useMemo(() => (bucket ? visiblePieces(bucket.pieces, pending) : []), [bucket, pending]);
+  const pieces = useMemo(
+    () => (bucket ? visiblePieces(bucket.pieces, pending, bucket.builder.slots) : []),
+    [bucket, pending],
+  );
 
   if (!bucket) {
     return <p className="py-16 text-center text-muted-foreground" aria-live="polite">Opening your bucket…</p>;
@@ -58,6 +79,7 @@ export function BucketBuilder({ bucketId, shareToken }: { bucketId: string; shar
   const locked = bucket.status !== "draft";
   const offline = connection !== "live";
   const kind = bucket.builder.kind;
+  const slotted = bucket.builder.slots.length > 0;
 
   const edit = (e: BucketEdit) => {
     if (!send(e)) toast({ title: "You're offline", description: "Reconnecting — try again in a moment.", variant: "error" });
@@ -66,16 +88,24 @@ export function BucketBuilder({ bucketId, shareToken }: { bucketId: string; shar
   const onDragStart = ({ active }: DragStartEvent) => {
     const data = active.data.current as { componentId?: string } | undefined;
     const component = bucket.builder.components.find((c) => c.product_id === data?.componentId);
-    setDragImage(component ? component.image : undefined);
+    setDragging(component ? { image: component.image, cutout: component.cutout } : null);
   };
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
-    setDragImage(undefined);
+    setDragging(null);
+    const data = active.data.current as { componentId?: string; pieceKey?: string } | undefined;
+    if (slotted) {
+      if (!over) return;
+      const slotId = String(over.id).startsWith("slot:") ? String(over.id).slice(5) : undefined;
+      // Dropped in the container but on no particular place: the server picks one that fits.
+      if (data?.componentId) edit({ op: "add", component_id: data.componentId, slot_id: slotId });
+      else if (data?.pieceKey && slotId) edit({ op: "move", key: data.pieceKey, slot_id: slotId });
+      return;
+    }
     const rect = active.rect.current.translated;
     if (!over || over.id !== CANVAS_ID || !rect) return;
     const x = clamp01((rect.left + rect.width / 2 - over.rect.left) / over.rect.width);
     const y = clamp01((rect.top + rect.height / 2 - over.rect.top) / over.rect.height);
-    const data = active.data.current as { componentId?: string; pieceKey?: string } | undefined;
     if (data?.componentId) edit({ op: "add", component_id: data.componentId, x, y });
     else if (data?.pieceKey) {
       const top = Math.max(0, ...pieces.map((p) => p.z));
@@ -84,6 +114,8 @@ export function BucketBuilder({ bucketId, shareToken }: { bucketId: string; shar
   };
 
   const addAtRandom = (componentId: string) => {
+    // With slots the server puts it in the snuggest free place that fits.
+    if (slotted) return edit({ op: "add", component_id: componentId });
     // Tap-to-add: scatter around the middle so pieces don't stack exactly.
     const jitter = () => clamp01(0.5 + (Math.random() - 0.5) * 0.5);
     edit({ op: "add", component_id: componentId, x: jitter(), y: jitter() });
@@ -95,6 +127,8 @@ export function BucketBuilder({ bucketId, shareToken }: { bucketId: string; shar
       const cart = await bucketsApi.addToCart(bucketId, shareToken, accessToken);
       syncGuestCartToken(cart, !!accessToken);
       useCartStore.setState({ cart });
+      // The server has locked the bucket; show that here without waiting for a reload.
+      useBucketStore.setState((st) => (st.bucket ? { bucket: { ...st.bucket, status: "in_cart" } } : st));
       toast({ title: "Added to your cart", action: { label: "View cart", onClick: () => router.push("/cart") } });
     } catch (err) {
       toast({
@@ -108,10 +142,20 @@ export function BucketBuilder({ bucketId, shareToken }: { bucketId: string; shar
   };
 
   const shareUrl = typeof window === "undefined" ? "" : bucketShareUrl(window.location.origin, bucketId, shareToken);
-  const short = bucket.item_count < bucket.builder.min_items;
+  // Items that come with the deal don't count towards the minimum.
+  const chosen = pieces.filter((p) => !p.locked).reduce((n, p) => n + p.qty, 0);
+  const short = chosen < bucket.builder.min_items;
+  const filled = bucket.slots_total - bucket.slots_free;
+  const loose = slotted && pieces.some((p) => p.slot_id === null);
 
   return (
-    <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragImage(undefined)}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={snapToSlot}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onDragCancel={() => setDragging(null)}
+    >
       <div className="container mx-auto max-w-6xl px-4 py-6">
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -147,21 +191,94 @@ export function BucketBuilder({ bucketId, shareToken }: { bucketId: string; shar
           </p>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="min-w-0 space-y-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          {/* On phones both columns dissolve (contents) and are re-ordered: basket, items to add,
+              what's inside, then the total. Adding an item is then visible without scrolling back. */}
+          <div className="min-w-0 space-y-4 max-lg:contents">
+            <div className="min-w-0 space-y-4 max-lg:order-1">
             <BucketCanvas
-              kind={kind}
+              builder={bucket.builder}
               pieces={pieces}
               editors={editors}
               cursors={cursors}
               you={you}
               disabled={locked || offline}
               onRemove={(key) => edit({ op: "remove", key })}
+              onMoveToSlot={(key, slotId) => edit({ op: "move", key, slot_id: slotId })}
               onPointer={sendCursor}
             />
 
-            {pieces.length > 0 && (
-              <section aria-labelledby="contents-heading">
+            {slotted && (
+              <div>
+                <div className="mb-1 flex justify-between text-xs text-muted-foreground">
+                  <span aria-live="polite">
+                    {bucket.slots_free === 0 ? "Your " + kind + " is full" : `${filled} of ${bucket.slots_total} places filled`}
+                  </span>
+                  {!locked && pieces.some((p) => !p.locked) && (
+                    <button type="button" className="underline" disabled={offline} onClick={() => edit({ op: "clear" })}>
+                      Start over
+                    </button>
+                  )}
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="Places filled"
+                  aria-valuemin={0}
+                  aria-valuemax={bucket.slots_total}
+                  aria-valuenow={filled}
+                  className="h-1.5 overflow-hidden rounded-full bg-muted"
+                >
+                  <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(filled / bucket.slots_total) * 100}%` }} />
+                </div>
+              </div>
+            )}
+            {loose && !locked && (
+              <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
+                Some items no longer fit in this {kind}. Remove them to continue.
+              </p>
+            )}
+
+            </div>
+            {slotted && pieces.length > 0 && (
+              <section aria-labelledby="contents-heading" className="max-lg:order-3">
+                <h2 id="contents-heading" className="mb-2 text-sm font-semibold">In your {kind}</h2>
+                <ul className="divide-y rounded-lg border">
+                  {groupPieces(pieces).map((g) => (
+                    <li key={g.id} className="flex items-center gap-3 p-2">
+                      <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded bg-muted">
+                        <PieceImage src={g.image} sizes="40px" />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm">
+                        {g.name}
+                        {g.locked && g.pieces.length > 1 && ` × ${g.pieces.length}`}
+                      </span>
+                      {g.locked ? (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Included</span>
+                      ) : (
+                        <>
+                          <Price pkr={g.unitPricePkr * g.pieces.length} className="text-sm" />
+                          {!locked && (
+                            <QuantityStepper
+                              value={g.pieces.length}
+                              itemName={g.name}
+                              pending={offline}
+                              onChange={(qty) =>
+                                qty > g.pieces.length
+                                  ? edit({ op: "add", component_id: g.pieces[0].component_id })
+                                  : edit({ op: "remove", key: g.pieces[g.pieces.length - 1].key })
+                              }
+                            />
+                          )}
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {!slotted && pieces.length > 0 && (
+              <section aria-labelledby="contents-heading" className="max-lg:order-3">
                 <h2 id="contents-heading" className="mb-2 text-sm font-semibold">In your {kind}</h2>
                 <ul className="divide-y rounded-lg border">
                   {pieces.map((p) => (
@@ -186,8 +303,8 @@ export function BucketBuilder({ bucketId, shareToken }: { bucketId: string; shar
             )}
           </div>
 
-          <aside className="space-y-4">
-            <div className="rounded-xl border bg-card p-4 lg:sticky lg:top-4">
+          <aside className="space-y-4 max-lg:contents">
+            <div className="rounded-xl border bg-card p-4 max-lg:order-4 lg:sticky lg:top-4">
               <dl className="space-y-1 text-sm">
                 <div className="flex justify-between"><dt>{kind === "bouquet" ? "Wrap & base" : "Basket"}</dt><dd><Price pkr={bucket.builder.base_price_pkr} /></dd></div>
                 <div className="flex justify-between"><dt>{bucket.item_count} items</dt><dd><Price pkr={bucket.components_total_pkr} /></dd></div>
@@ -197,7 +314,7 @@ export function BucketBuilder({ bucketId, shareToken }: { bucketId: string; shar
                 <p className="mt-2 text-xs text-muted-foreground">Add at least {bucket.builder.min_items} items.</p>
               )}
               {!locked && (
-                <Button className="mt-3 w-full" onClick={() => void addToCart()} loading={adding} disabled={short || offline}>
+                <Button className="mt-3 w-full" onClick={() => void addToCart()} loading={adding} disabled={short || offline || loose}>
                   <ShoppingBag aria-hidden className="mr-2 h-4 w-4" /> Add to cart
                 </Button>
               )}
@@ -217,15 +334,17 @@ export function BucketBuilder({ bucketId, shareToken }: { bucketId: string; shar
             </div>
 
             {!locked && (
-              <ComponentPalette bucket={bucket} disabled={offline} onAdd={addAtRandom} />
+              <div className="max-lg:order-2">
+                <ComponentPalette bucket={bucket} disabled={offline} onAdd={addAtRandom} />
+              </div>
             )}
           </aside>
         </div>
       </div>
       <DragOverlay dropAnimation={null}>
-        {dragImage !== undefined && (
-          <span className="relative block h-14 w-14 overflow-hidden rounded-md bg-muted shadow-lg">
-            <PieceImage src={dragImage} sizes="56px" />
+        {dragging && (
+          <span className="relative block h-20 w-20">
+            <PieceVisual cutout={dragging.cutout} image={dragging.image} sizes="80px" />
           </span>
         )}
       </DragOverlay>
