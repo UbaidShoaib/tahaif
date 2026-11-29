@@ -19,17 +19,28 @@ const API_ORIGIN = new URL(API_URL).origin;
 const IMAGE_HOSTS = imageHosts();
 const IMG_SRC = IMAGE_HOSTS.map((h) => `${h.protocol}://${h.hostname}`).join(" ");
 
+// Google Tag Manager + the Google Analytics endpoints it loads (only when NEXT_PUBLIC_GTM_ID is set).
+const GTM = process.env.NEXT_PUBLIC_GTM_ID
+  ? {
+      script: " https://www.googletagmanager.com",
+      connect: " https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com",
+      img: " https://www.googletagmanager.com https://*.google-analytics.com",
+      frame: " https://www.googletagmanager.com",
+    }
+  : { script: "", connect: "", img: "", frame: "" };
+
 // Content-Security-Policy — tightened for production; localhost entries cover dev.
 const CSP = [
   "default-src 'self'",
   // Scripts: Next.js inlines critical chunks; unsafe-eval needed for dev HMR only.
   process.env.NODE_ENV === "development"
-    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
-    : "script-src 'self' 'unsafe-inline'",
+    ? `script-src 'self' 'unsafe-inline' 'unsafe-eval'${GTM.script}`
+    : `script-src 'self' 'unsafe-inline'${GTM.script}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
-  `connect-src 'self' ${API_ORIGIN} https://*.sentry.io wss: ws:`,
-  `img-src 'self' data: blob: ${IMG_SRC} http://${API_HOST}`,
+  `connect-src 'self' ${API_ORIGIN} https://*.sentry.io${GTM.connect} wss: ws:`,
+  `img-src 'self' data: blob: ${IMG_SRC} http://${API_HOST}${GTM.img}`,
+  `frame-src 'self'${GTM.frame}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

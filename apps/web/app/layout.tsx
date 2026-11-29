@@ -8,6 +8,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import "@/styles/globals.css";
 import { brand } from "@/lib/brand";
+import { GoogleTagManagerNoScript, GoogleTagManagerScript } from "@/components/analytics/GoogleTagManager";
 
 // Exposed as CSS variables so Tailwind's font-sans / font-display can use them.
 const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
@@ -59,6 +60,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       className={`${inter.variable} ${fraunces.variable} ${naskh.variable}`}
     >
       <body>
+        <GoogleTagManagerNoScript />
+        <GoogleTagManagerScript />
         {/* Skip-to-content link — visible on focus for keyboard/screen-reader users */}
         <a
           href="#main-content"
