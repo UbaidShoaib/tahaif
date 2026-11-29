@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import type { BucketLayout } from "@/lib/buckets";
 
 export interface VendorRead {
   id: string;
@@ -34,6 +35,8 @@ export interface VendorLineItem {
   note_token: string | null;
   /** Build-your-own hamper/bouquet: what to pack, e.g. "6 × Red Rose". */
   bucket_contents?: string[];
+  /** Build-your-own: where each item goes, so it's packed the way the buyer arranged it. */
+  bucket_layout?: BucketLayout | null;
 }
 
 export interface VendorFulfillmentRead {

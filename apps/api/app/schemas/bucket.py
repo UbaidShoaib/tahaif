@@ -104,6 +104,7 @@ class BucketLayoutPiece(BaseModel):
 class BucketLayout(BaseModel):
     """How a build-your-own bucket was arranged when it was ordered: the assembly guide."""
 
+    kind: str = Field(default="hamper", examples=["hamper", "bouquet"])
     art_back: str | None = None
     art_front: str | None = None
     pieces: list[BucketLayoutPiece] = Field(default_factory=list)

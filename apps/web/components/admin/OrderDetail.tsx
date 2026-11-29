@@ -1,5 +1,7 @@
 "use client";
 
+import { BucketLayoutView } from "@/components/builder/BucketLayoutView";
+import type { BucketLayout } from "@/lib/buckets";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle, ExternalLink, Eye, Phone, XCircle } from "lucide-react";
@@ -42,6 +44,7 @@ type Item = {
   has_note: boolean;
   customization: Record<string, unknown> | null;
   bucket_contents?: string[];
+  bucket_layout?: BucketLayout | null;
 };
 
 type Payment = {
@@ -91,6 +94,12 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-PK", { dateStyle:
 const day = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("en-PK", { weekday: "short", day: "numeric", month: "short" });
 const words = (s: string) => s.replace(/_/g, " ");
+
+/** The buyer's arrangement of a build-your-own item, from the order line or its saved customization. */
+function layoutOf(item: { bucket_layout?: BucketLayout | null; customization: Record<string, unknown> | null }): BucketLayout | null {
+  const layout = item.bucket_layout ?? (item.customization?.layout as BucketLayout | undefined);
+  return layout && Array.isArray(layout.pieces) ? layout : null;
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const id = `section-${title.toLowerCase().replace(/\W+/g, "-")}`;
@@ -279,6 +288,7 @@ export function OrderDetail({ token, orderId }: { token: string; orderId: string
                     {it.bucket_contents && it.bucket_contents.length > 0 && (
                       <p className="text-xs text-muted-foreground">Contains: {it.bucket_contents.join(", ")}</p>
                     )}
+                    {layoutOf(it) && <BucketLayoutView layout={layoutOf(it) as BucketLayout} name={it.product_name} />}
                     {it.customization && !("bucket_id" in it.customization) && Object.entries(it.customization).map(([k, v]) => (
                       <p key={k} className="text-xs text-muted-foreground">{words(k)}: {String(v)}</p>
                     ))}

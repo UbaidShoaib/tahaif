@@ -1,6 +1,7 @@
 import { currentCampaign } from "@/lib/campaign";
 import { guestCartHeaders, syncGuestCartToken } from "@/lib/guest-cart";
 import { apiFetch } from "@/lib/api";
+import type { BucketLayout } from "@/lib/buckets";
 
 /** Matches the API's greeting_message limit. */
 export const GREETING_MAX = 500;
@@ -152,6 +153,8 @@ export interface OrderItemRead {
   can_edit_note?: boolean;
   /** Build-your-own hamper/bouquet: what goes in it, e.g. "6 × Red Rose". */
   bucket_contents?: string[];
+  /** Build-your-own: where each item sits, as arranged when it went in the cart. */
+  bucket_layout?: BucketLayout | null;
 }
 
 export interface OrderRead {

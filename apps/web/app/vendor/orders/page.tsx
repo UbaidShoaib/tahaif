@@ -13,6 +13,7 @@ import { OrderStatusBadge, statusLabel } from "@/components/orders/OrderStatusBa
 import { DeliveryPhotoForm } from "@/components/vendor/DeliveryPhotoForm";
 import { formatCalendarDate } from "@/lib/datetime";
 import { usePolling } from "@/hooks/use-polling";
+import { BucketLayoutView } from "@/components/builder/BucketLayoutView";
 
 const FULFILLMENT_STATUSES: FulfillmentStatus[] = [
   "pending",
@@ -251,6 +252,9 @@ export default function VendorOrdersPage() {
                       <div key={`bucket-${n}`} className="sm:col-span-2">
                         <span className="text-muted-foreground">{i.product_name}, pack: </span>
                         {i.bucket_contents?.join(", ")}
+                        {i.bucket_layout && (
+                          <div className="mt-1"><BucketLayoutView layout={i.bucket_layout} name={i.product_name} /></div>
+                        )}
                       </div>
                     ))}
                   {f.items.some((i) => i.greeting_message || i.note_token) && (

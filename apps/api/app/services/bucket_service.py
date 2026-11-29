@@ -430,6 +430,7 @@ async def add_to_cart(db: AsyncSession, owner: CartOwner, bucket_id: uuid.UUID, 
         "components_total_pkr": read.components_total_pkr,
         # Where everything sits, frozen now, so the shop can put it together the same way.
         "layout": {
+            "kind": builder.base.builder_kind,
             "art_back": builder.base.builder_art_back_url,
             "art_front": builder.base.builder_art_front_url,
             "pieces": [
