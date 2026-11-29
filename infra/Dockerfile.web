@@ -19,6 +19,8 @@ COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
 COPY pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/web apps/web
 ENV NEXT_TELEMETRY_DISABLED=1
+# The 2 GB VPS hits Node's default heap cap during `next build`; this lets it spill into swap.
+ENV NODE_OPTIONS=--max-old-space-size=2048
 # NEXT_PUBLIC_* are inlined at build time. docker-compose.prod.yml passes the
 # server's .env.prod as a secret; only its public lines are kept, because Next
 # copies .env.production into the standalone output.
