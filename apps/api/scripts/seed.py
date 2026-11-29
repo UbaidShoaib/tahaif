@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import get_settings
-from app.models.bucket import BuilderComponent, BuilderKind, ComponentRole
+from app.models.bucket import BuilderComponent, BuilderKind, BuilderSlot, ComponentRole
 from app.models.catalog import (
     Category,
     City,
@@ -234,7 +234,50 @@ BUILDERS = [
             ("hamper-rose-trio", "Three Red Roses", 75000, ComponentRole.ITEM, 2),
         ],
     ),
+    # A deal (ADR 0016): the price covers the basket and the teddy that comes in it.
+    (
+        "premium-florist-karachi", "teddy-treats-deal-hamper", "Teddy & Treats Deal Hamper",
+        BuilderKind.HAMPER, 240000, 1, None,
+        [
+            ("hamper-teddy", "Small Teddy Bear", 180000, ComponentRole.ITEM, 1),
+            ("hamper-chocolate-box", "Assorted Chocolate Box", 150000, ComponentRole.ITEM, 2),
+            ("hamper-scented-candle", "Scented Candle", 120000, ComponentRole.ITEM, 2),
+            ("hamper-rose-trio", "Three Red Roses", 75000, ComponentRole.ITEM, 2),
+        ],
+    ),
 ]
+
+# How much room each hamper item takes (ADR 0016); anything not listed is medium.
+COMPONENT_SIZES = {"hamper-teddy": "l", "hamper-scented-candle": "s", "hamper-chocolate-box": "m", "hamper-rose-trio": "m"}
+
+# Starter cutouts served by the web app (apps/web/public/builder), so the seeded hampers
+# look right before anyone uploads artwork. Paths are relative to the storefront.
+COMPONENT_CUTOUTS = {
+    "hamper-teddy": "/builder/teddy.svg",
+    "hamper-scented-candle": "/builder/candle.svg",
+    "hamper-chocolate-box": "/builder/chocolate-box.svg",
+    "hamper-rose-trio": "/builder/rose-trio.svg",
+}
+
+# Places inside each slotted builder: (label, x, y, size, z, preset slug, included in the deal).
+# They sit around the basket's opening; the drawn rim covers the bottom of each item.
+_HAMPER_SLOTS = [
+    ("Back centre", 0.5, 0.56, "l", 1),
+    ("Back left", 0.29, 0.6, "m", 2),
+    ("Back right", 0.71, 0.6, "m", 2),
+    ("Front left", 0.39, 0.68, "s", 3),
+    ("Front right", 0.61, 0.68, "s", 3),
+]
+BUILDER_SLOTS: dict[str, list[tuple[str, float, float, str, int, str | None, bool]]] = {
+    "build-your-own-hamper": [(*slot, None, False) for slot in _HAMPER_SLOTS],
+    "teddy-treats-deal-hamper": [
+        (*_HAMPER_SLOTS[0], "hamper-teddy", True),
+        (*_HAMPER_SLOTS[1], "hamper-chocolate-box", False),
+        (*_HAMPER_SLOTS[2], None, False),
+        (*_HAMPER_SLOTS[3], None, False),
+        (*_HAMPER_SLOTS[4], None, False),
+    ],
+}
 
 
 async def seed_builders(db: AsyncSession, vendor_map: dict[str, Vendor]) -> None:
@@ -262,9 +305,53 @@ async def seed_builders(db: AsyncSession, vendor_map: dict[str, Vendor]) -> None
             db.add(BuilderComponent(
                 builder_product_id=base.id, component_product_id=part.id,
                 role=role, max_qty=max_qty, sort_order=order,
+                size=COMPONENT_SIZES.get(part_slug, "m"),
+                **_cutout_fields(part_slug),
             ))
         await db.flush()
     print(f"  {len(BUILDERS)} builders")
+    await seed_builder_slots(db)
+
+
+def _cutout_fields(part_slug: str) -> dict[str, str]:
+    url = COMPONENT_CUTOUTS.get(part_slug)
+    return {"cutout_url": url, "cutout_source": "manual", "cutout_status": "ready"} if url else {}
+
+
+async def seed_builder_slots(db: AsyncSession) -> None:
+    """Give the hampers their places (ADR 0016). Safe to re-run: a builder that already
+    has slots is left alone, and item sizes and cutouts are only set where still unset."""
+    from sqlalchemy import select
+
+    added = 0
+    for slug, slots in BUILDER_SLOTS.items():
+        base = (await db.execute(select(Product).where(Product.slug == slug))).scalar_one_or_none()
+        if not base:
+            continue
+        components = (await db.execute(
+            select(BuilderComponent, Product.slug)
+            .join(Product, Product.id == BuilderComponent.component_product_id)
+            .where(BuilderComponent.builder_product_id == base.id)
+        )).all()
+        by_slug = {part_slug: component for component, part_slug in components}
+        for part_slug, component in by_slug.items():
+            if component.size == "m":
+                component.size = COMPONENT_SIZES.get(part_slug, "m")
+            if component.cutout_url is None:
+                for field, value in _cutout_fields(part_slug).items():
+                    setattr(component, field, value)
+        if (await db.execute(select(BuilderSlot.id).where(BuilderSlot.builder_product_id == base.id).limit(1))).first():
+            continue
+        for order, (label, x, y, size, z, preset_slug, locked) in enumerate(slots):
+            preset = by_slug.get(preset_slug) if preset_slug else None
+            db.add(BuilderSlot(
+                builder_product_id=base.id, label=label, x=x, y=y, size=size, z=z, sort_order=order,
+                preset_component_id=preset.component_product_id if preset else None,
+                preset_locked=bool(preset) and locked,
+            ))
+            added += 1
+        await db.flush()
+    print(f"  {added} builder slots")
 
 
 async def seed(db: AsyncSession) -> None:

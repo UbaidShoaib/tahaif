@@ -14,6 +14,25 @@ Design and rationale: ADR 0014. Status: **implemented (backend, web), not yet de
 | Storefront entry: home "Build your own" strip, *Start building* on the base's product page | `GET /builders`, `app/page.tsx`, `app/p/[slug]/page.tsx` |
 | Web builder | `/build/[slug]` (start), `/build/b/[id]?t=` (shared editing), `components/builder/`, `stores/bucket.store.ts`, `hooks/useBucketSocket.ts` |
 
+## Slot layouts and deals (ADR 0016, 2026-11-30)
+
+Status: **implemented (backend, web), not yet deployed.** Migration `0024`.
+
+| Slice | Where |
+|---|---|
+| Slots, item sizes, cutouts, container art | `app/models/bucket.py` (`BuilderSlot`), `products.builder_art_*_url`, migration `0024_builder_slots.py` |
+| Slot rules, presets, included items, layout snapshot | `bucket_service.py` (`_Builder.settle`, `_apply_slotted`, `add_to_cart`) |
+| Admin: slots, art and cutout endpoints | `builder_admin_service.py`; `/admin/products/{id}/builder/slots[/{id}]`, `/art/{back\|front}`, `/components/{id}/cutout[/generate]` |
+| Automatic cutouts (off by default) | `app/workers/cutout_tasks.py`, `make_cutouts` cron, `CUTOUT_AUTO_ENABLED`, `cutout` extra |
+| Layered canvas: container art, slots, sized cutouts, drop-in motion | `components/builder/BucketCanvas.tsx`, `ContainerArt.tsx`, `PieceImage.tsx` (`PieceVisual`) |
+| Admin layout editor (click to add, drag to move, presets, ready-made layouts) | `components/admin/SlotLayoutEditor.tsx`, cutout row in `BuilderEditor.tsx` |
+| Assembly guide on vendor and admin orders | `components/builder/BucketLayoutView.tsx`, `bucket_layout` on order items |
+| Seed | `build-your-own-hamper` gets 5 places; new `teddy-treats-deal-hamper` (teddy included, chocolate box suggested). The bouquet stays on free placement |
+
+Setting up a deal: Catalog → product → Build-your-own → set each item's size →
+"Start with a ready-made layout" (or click the picture) → choose a place →
+"Starts with" an item → tick "Included in the deal" to lock it.
+
 ## API
 
 - `GET /builders/{slug}`: base + components
@@ -25,3 +44,5 @@ Design and rationale: ADR 0014. Status: **implemented (backend, web), not yet de
 
 - Playwright two-browser flow (needs the web + API stack running in CI)
 - Occasion pages don't link to builders yet (the home page does)
+- Automatic cutouts in production: the `cutout` extra isn't in `infra/Dockerfile.api` yet (ADR 0016)
+- Swapping two items by dropping one on the other; slotted bouquets with many stems

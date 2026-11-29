@@ -22,3 +22,14 @@ GDPR request from staff. Payment-related entries likely need ≥ 5 years for tax
   checks out; revisit with Stripe in the diaspora phase.
 - **Reopening a bucket** after removing it from the cart. **Default:** not supported;
   start a new bucket.
+
+## Slot layouts and deals (2026-11-30, ADR 0016)
+
+- **Does a deal's price have to cover its included items?** **Default:** not checked;
+  the admin sets the base price. Consider a warning in the editor.
+- **Who makes cutouts in production?** **Default:** admins upload them; automatic
+  removal stays off until the `cutout` extra is added to the API image.
+- **Should the builder be translated (Urdu)?** Its strings are hard-coded English.
+  **Default:** leave as is; move to next-intl in its own task.
+- **Slotted bouquets:** one slot per stem doesn't suit 20+ stems. **Default:** bouquets
+  keep free placement unless an admin adds places.

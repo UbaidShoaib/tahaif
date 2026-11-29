@@ -20,6 +20,19 @@
             "title": "Qty",
             "type": "integer"
           },
+          "slot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where to put it in a builder with slots; omitted = the first free place that fits",
+            "title": "Slot Id"
+          },
           "x": {
             "default": 0.5,
             "maximum": 1.0,
@@ -409,6 +422,34 @@
             "title": "Component Product Id",
             "type": "string"
           },
+          "cutout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutout"
+          },
+          "cutout_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "auto = background removed by the system; manual = uploaded",
+            "title": "Cutout Source"
+          },
+          "cutout_status": {
+            "description": "none, pending, ready or failed",
+            "title": "Cutout Status",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -450,6 +491,10 @@
             "title": "Role",
             "type": "string"
           },
+          "size": {
+            "title": "Size",
+            "type": "string"
+          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -470,13 +515,39 @@
           "role",
           "max_qty",
           "sort_order",
-          "is_active"
+          "is_active",
+          "size",
+          "cutout",
+          "cutout_source",
+          "cutout_status"
         ],
         "title": "AdminBuilderComponentRead",
         "type": "object"
       },
       "AdminBuilderConfig": {
         "properties": {
+          "art_back": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art Back"
+          },
+          "art_front": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art Front"
+          },
           "builder_kind": {
             "anyOf": [
               {
@@ -515,6 +586,13 @@
             "title": "Product Id",
             "type": "string"
           },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/AdminBuilderSlotRead"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
           "vendor_id": {
             "format": "uuid",
             "title": "Vendor Id",
@@ -527,9 +605,99 @@
           "builder_kind",
           "min_items",
           "max_items",
-          "components"
+          "art_back",
+          "art_front",
+          "components",
+          "slots"
         ],
         "title": "AdminBuilderConfig",
+        "type": "object"
+      },
+      "AdminBuilderSlotRead": {
+        "properties": {
+          "accepts_roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepts Roles"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "preset_component_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Component Id"
+          },
+          "preset_locked": {
+            "title": "Preset Locked",
+            "type": "boolean"
+          },
+          "rotation": {
+            "title": "Rotation",
+            "type": "number"
+          },
+          "size": {
+            "title": "Size",
+            "type": "string"
+          },
+          "sort_order": {
+            "title": "Sort Order",
+            "type": "integer"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          },
+          "z": {
+            "title": "Z",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "x",
+          "y",
+          "size",
+          "z",
+          "rotation",
+          "accepts_roles",
+          "preset_component_id",
+          "preset_locked",
+          "sort_order",
+          "is_active"
+        ],
+        "title": "AdminBuilderSlotRead",
         "type": "object"
       },
       "AdminBuilderSummary": {
@@ -1279,6 +1447,17 @@
             },
             "title": "Bucket Contents",
             "type": "array"
+          },
+          "bucket_layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BucketLayout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a build-your-own hamper or bouquet: where each item sits"
           },
           "can_edit_note": {
             "default": false,
@@ -2921,6 +3100,34 @@
         "title": "Body_upload_application_document_api_v1_vendor_application_documents_post",
         "type": "object"
       },
+      "Body_upload_builder_art_api_v1_admin_products__product_id__builder_art__layer__post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_builder_art_api_v1_admin_products__product_id__builder_art__layer__post",
+        "type": "object"
+      },
+      "Body_upload_builder_cutout_api_v1_admin_products__product_id__builder_components__component_id__cutout_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_builder_cutout_api_v1_admin_products__product_id__builder_components__component_id__cutout_post",
+        "type": "object"
+      },
       "Body_upload_product_image_api_v1_products__slug__images_upload_post": {
         "properties": {
           "alt_text": {
@@ -2997,6 +3204,135 @@
         "title": "BucketCreate",
         "type": "object"
       },
+      "BucketLayout": {
+        "description": "How a build-your-own bucket was arranged when it was ordered: the assembly guide.",
+        "properties": {
+          "art_back": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art Back"
+          },
+          "art_front": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Art Front"
+          },
+          "kind": {
+            "default": "hamper",
+            "examples": [
+              "hamper",
+              "bouquet"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/BucketLayoutPiece"
+            },
+            "title": "Pieces",
+            "type": "array"
+          }
+        },
+        "title": "BucketLayout",
+        "type": "object"
+      },
+      "BucketLayoutPiece": {
+        "properties": {
+          "cutout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutout"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "included": {
+            "default": false,
+            "title": "Included",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "qty": {
+            "default": 1,
+            "title": "Qty",
+            "type": "integer"
+          },
+          "rotation": {
+            "default": 0,
+            "title": "Rotation",
+            "type": "number"
+          },
+          "size": {
+            "default": "m",
+            "title": "Size",
+            "type": "string"
+          },
+          "slot_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "Back left"
+            ],
+            "title": "Slot Label"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          },
+          "z": {
+            "default": 0,
+            "title": "Z",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "x",
+          "y"
+        ],
+        "title": "BucketLayoutPiece",
+        "type": "object"
+      },
       "BucketOpRequest": {
         "properties": {
           "edit": {
@@ -3043,6 +3379,17 @@
             "title": "Component Id",
             "type": "string"
           },
+          "cutout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutout"
+          },
           "image": {
             "anyOf": [
               {
@@ -3058,6 +3405,12 @@
             "title": "Key",
             "type": "string"
           },
+          "locked": {
+            "default": false,
+            "description": "Included in the deal: can't be moved or removed",
+            "title": "Locked",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -3071,7 +3424,26 @@
             "title": "Rotation",
             "type": "number"
           },
+          "size": {
+            "default": "m",
+            "title": "Size",
+            "type": "string"
+          },
+          "slot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null = not in a slot (free placement, or doesn't fit)",
+            "title": "Slot Id"
+          },
           "unit_price_pkr": {
+            "description": "0 for an item that is included in the deal",
             "title": "Unit Price Pkr",
             "type": "integer"
           },
@@ -3139,6 +3511,17 @@
             "description": "Only returned when the bucket is created. It is the edit link's secret; anyone holding it can edit the bucket.",
             "title": "Share Token"
           },
+          "slots_free": {
+            "default": 0,
+            "title": "Slots Free",
+            "type": "integer"
+          },
+          "slots_total": {
+            "default": 0,
+            "description": "Places in the container; 0 = free placement",
+            "title": "Slots Total",
+            "type": "integer"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -3200,6 +3583,18 @@
       },
       "BuilderComponentRead": {
         "properties": {
+          "cutout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item with its background removed, if there is one",
+            "title": "Cutout"
+          },
           "image": {
             "anyOf": [
               {
@@ -3230,6 +3625,11 @@
           },
           "role": {
             "title": "Role",
+            "type": "string"
+          },
+          "size": {
+            "default": "m",
+            "title": "Size",
             "type": "string"
           }
         },
@@ -3288,6 +3688,22 @@
             ],
             "title": "Role"
           },
+          "size": {
+            "anyOf": [
+              {
+                "enum": [
+                  "s",
+                  "m",
+                  "l"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
           "sort_order": {
             "anyOf": [
               {
@@ -3307,6 +3723,30 @@
       },
       "BuilderRead": {
         "properties": {
+          "art_back": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Container artwork drawn behind the items",
+            "title": "Art Back"
+          },
+          "art_front": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Container rim drawn over the items",
+            "title": "Art Front"
+          },
           "base_price_pkr": {
             "title": "Base Price Pkr",
             "type": "integer"
@@ -3356,6 +3796,14 @@
             "format": "uuid",
             "title": "Product Id",
             "type": "string"
+          },
+          "slots": {
+            "description": "Empty = free placement; otherwise items snap into these places",
+            "items": {
+              "$ref": "#/components/schemas/BuilderSlotRead"
+            },
+            "title": "Slots",
+            "type": "array"
           },
           "slug": {
             "title": "Slug",
@@ -3423,6 +3871,321 @@
           "builder_kind"
         ],
         "title": "BuilderSettingsUpdate",
+        "type": "object"
+      },
+      "BuilderSlotCreate": {
+        "properties": {
+          "accepts_roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "item",
+                    "stem",
+                    "filler",
+                    "wrap",
+                    "ribbon"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null = any role",
+            "title": "Accepts Roles"
+          },
+          "label": {
+            "examples": [
+              "Back left"
+            ],
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "preset_component_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Product put here when a bucket is started; must be an item of this builder",
+            "title": "Preset Component Id"
+          },
+          "preset_locked": {
+            "default": false,
+            "description": "True = included in the deal; the buyer can't remove it",
+            "title": "Preset Locked",
+            "type": "boolean"
+          },
+          "rotation": {
+            "default": 0,
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Rotation",
+            "type": "number"
+          },
+          "size": {
+            "default": "m",
+            "enum": [
+              "s",
+              "m",
+              "l"
+            ],
+            "title": "Size",
+            "type": "string"
+          },
+          "x": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          },
+          "z": {
+            "default": 0,
+            "description": "Higher is drawn in front",
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Z",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "x",
+          "y"
+        ],
+        "title": "BuilderSlotCreate",
+        "type": "object"
+      },
+      "BuilderSlotRead": {
+        "description": "One place in the container. It holds one item of its size or smaller.",
+        "properties": {
+          "accepts_roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null = any role",
+            "title": "Accepts Roles"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "rotation": {
+            "title": "Rotation",
+            "type": "number"
+          },
+          "size": {
+            "title": "Size",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          },
+          "z": {
+            "title": "Z",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "x",
+          "y",
+          "size",
+          "z",
+          "rotation",
+          "accepts_roles"
+        ],
+        "title": "BuilderSlotRead",
+        "type": "object"
+      },
+      "BuilderSlotUpdate": {
+        "description": "Only the fields sent are changed; send `preset_component_id: null` to empty the slot.",
+        "properties": {
+          "accepts_roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "item",
+                    "stem",
+                    "filler",
+                    "wrap",
+                    "ribbon"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepts Roles"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "preset_component_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Component Id"
+          },
+          "preset_locked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Locked"
+          },
+          "rotation": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotation"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "enum": [
+                  "s",
+                  "m",
+                  "l"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Order"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          },
+          "z": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Z"
+          }
+        },
+        "title": "BuilderSlotUpdate",
         "type": "object"
       },
       "BuilderSummary": {
@@ -5316,13 +6079,28 @@
             "title": "Rotation",
             "type": "number"
           },
+          "slot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required in a builder with slots",
+            "title": "Slot Id"
+          },
           "x": {
+            "default": 0.5,
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "X",
             "type": "number"
           },
           "y": {
+            "default": 0.5,
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Y",
@@ -5338,9 +6116,7 @@
         },
         "required": [
           "op",
-          "key",
-          "x",
-          "y"
+          "key"
         ],
         "title": "MoveOp",
         "type": "object"
@@ -5860,6 +6636,17 @@
             },
             "title": "Bucket Contents",
             "type": "array"
+          },
+          "bucket_layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BucketLayout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a build-your-own hamper or bouquet: where each item sits"
           },
           "can_edit_note": {
             "default": false,
@@ -8392,6 +9179,17 @@
             "title": "Bucket Contents",
             "type": "array"
           },
+          "bucket_layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BucketLayout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a build-your-own hamper or bouquet: where each item sits"
+          },
           "greeting_message": {
             "anyOf": [
               {
@@ -10594,6 +11392,141 @@
         ]
       }
     },
+    "/api/v1/admin/products/{product_id}/builder/art/{layer}": {
+      "delete": {
+        "description": "Go back to the built-in drawing for this layer.",
+        "operationId": "remove_builder_art_api_v1_admin_products__product_id__builder_art__layer__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "layer",
+            "required": true,
+            "schema": {
+              "enum": [
+                "back",
+                "front"
+              ],
+              "title": "Layer",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminBuilderConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Builder Art",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "description": "Upload the container picture (max 10 MB, square). `back` sits behind the items;\n`front` is the rim drawn over them and must be a transparent PNG or WebP.",
+        "operationId": "upload_builder_art_api_v1_admin_products__product_id__builder_art__layer__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "layer",
+            "required": true,
+            "schema": {
+              "enum": [
+                "back",
+                "front"
+              ],
+              "title": "Layer",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_builder_art_api_v1_admin_products__product_id__builder_art__layer__post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminBuilderConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "415": {
+            "description": "Not an image, or the front layer isn't a transparent PNG/WebP"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Builder Art",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/products/{product_id}/builder/components": {
       "post": {
         "description": "Let buyers put this product in the builder. It must be from the builder's own shop.",
@@ -10777,6 +11710,388 @@
           }
         ],
         "summary": "Update Builder Component",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/products/{product_id}/builder/components/{component_id}/cutout": {
+      "delete": {
+        "description": "Drop the cutout; the item is drawn as a photo tile again.",
+        "operationId": "remove_builder_cutout_api_v1_admin_products__product_id__builder_components__component_id__cutout_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminBuilderConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Builder Cutout",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "description": "Upload the item with its background removed (transparent PNG/WebP, max 10 MB).",
+        "operationId": "upload_builder_cutout_api_v1_admin_products__product_id__builder_components__component_id__cutout_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_builder_cutout_api_v1_admin_products__product_id__builder_components__component_id__cutout_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminBuilderConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "415": {
+            "description": "Not a transparent PNG or WebP"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Builder Cutout",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/products/{product_id}/builder/components/{component_id}/cutout/generate": {
+      "post": {
+        "description": "Queue automatic background removal of the item's main photo. `cutout_status`\ngoes `pending`, then `ready` or `failed` within about a minute.",
+        "operationId": "generate_builder_cutout_api_v1_admin_products__product_id__builder_components__component_id__cutout_generate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminBuilderConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Automatic cutouts are off, or the product has no photo"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Generate Builder Cutout",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/products/{product_id}/builder/slots": {
+      "post": {
+        "description": "Add a place in the container. With any slot defined, items snap into slots\ninstead of being placed freely. A preset item makes the builder a deal.",
+        "operationId": "add_builder_slot_api_v1_admin_products__product_id__builder_slots_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuilderSlotCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminBuilderConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Not a builder yet, or the preset item doesn't fit the slot"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Builder Slot",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/products/{product_id}/builder/slots/{slot_id}": {
+      "delete": {
+        "description": "Remove a slot. Items sitting in it in open buckets move to another place that fits.",
+        "operationId": "remove_builder_slot_api_v1_admin_products__product_id__builder_slots__slot_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Slot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminBuilderConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Builder Slot",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "description": "Move or resize a slot, or change what it starts with. Open buckets follow at once.",
+        "operationId": "update_builder_slot_api_v1_admin_products__product_id__builder_slots__slot_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Slot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuilderSlotUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminBuilderConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The preset item isn't in this builder or doesn't fit"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Builder Slot",
         "tags": [
           "admin"
         ]

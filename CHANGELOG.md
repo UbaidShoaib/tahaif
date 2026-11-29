@@ -8,6 +8,17 @@ pre-production-cutover).
 ## [Unreleased]
 
 ### Added
+- **Build-your-own looks real, and can be a deal** (ADR 0016, migration 0024). A builder can define
+  places inside its container; items have a size, snap into a place that fits, and are drawn as
+  background-free cutouts sitting inside a basket or wrap (uploaded art, or a built-in drawing), with
+  a drop-in animation. A place can start with an item: *included* (part of the deal, free, can't be
+  removed) or *suggested* (removable). The bucket is full when the places run out.
+  Admin: layout editor on the product's Build-your-own section (click to add a place, drag to move,
+  ready-made layouts), item sizes, cutout upload, and optional automatic background removal
+  (`CUTOUT_AUTO_ENABLED`, worker `cutout` extra). New endpoints under
+  `/admin/products/{id}/builder/slots`, `/art/{back|front}` and `/components/{id}/cutout`.
+  Vendor and admin order views show how the buyer arranged the bucket (`bucket_layout`).
+  Builders without places work as before.
 - **Team page in the back office** (admins only). Add a verified account by email, switch roles,
   deactivate (signs them out everywhere) or take someone off the team. `GET/POST /admin/team`,
   `PATCH /admin/team/{id}`, audited. `scripts/create_admin.py` makes the first super admin without SQL.
