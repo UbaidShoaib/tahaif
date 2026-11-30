@@ -1,6 +1,6 @@
 # Phase 10 — Build-Your-Own Buckets
 
-Design and rationale: ADR 0014. Status: **implemented (backend, web), not yet deployed.**
+Design and rationale: ADR 0014. Status: **deployed (2026-10-26).**
 
 ## What's in it
 
@@ -16,7 +16,7 @@ Design and rationale: ADR 0014. Status: **implemented (backend, web), not yet de
 
 ## Slot layouts and deals (ADR 0016, 2026-11-30)
 
-Status: **implemented (backend, web), not yet deployed.** Migration `0024`.
+Status: **deployed (2026-11-30); no layouts are configured in production yet.** Migration `0024`.
 
 | Slice | Where |
 |---|---|
