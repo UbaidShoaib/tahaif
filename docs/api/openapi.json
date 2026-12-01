@@ -3956,8 +3956,8 @@
           },
           "z": {
             "default": 0,
-            "description": "Higher is drawn in front",
-            "maximum": 1000.0,
+            "description": "Higher is drawn in front; 1101 and up sits in front of the container's front layer",
+            "maximum": 1199.0,
             "minimum": 0.0,
             "title": "Z",
             "type": "integer"
@@ -4174,7 +4174,7 @@
           "z": {
             "anyOf": [
               {
-                "maximum": 1000.0,
+                "maximum": 1199.0,
                 "minimum": 0.0,
                 "type": "integer"
               },

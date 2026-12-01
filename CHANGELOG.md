@@ -8,6 +8,8 @@ pre-production-cutover).
 ## [Unreleased]
 
 ### Added
+- **The sample bouquet has a designed wrap** (migration 0026). Twelve stem places, greenery, a ribbon place and the
+  kraft wrap included; a place's layer can now be set above the container's front (1101–1199).
 - **The sample hamper has a designed basket** (migration 0025). Eight places and drawn artwork for its six items,
   so the live builder shows the new look without any admin setup.
 - **Build-your-own looks real, and can be a deal** (ADR 0016, migration 0024). A builder can define

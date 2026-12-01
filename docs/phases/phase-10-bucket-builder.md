@@ -19,7 +19,9 @@ Design and rationale: ADR 0014. Status: **deployed (2026-10-26).**
 Status: **deployed (2026-11-30).** Migration `0024`. The sample hamper got its layout on 2026-12-02 through the
 data migration `0025_sample_hamper_layout.py` (eight places: two large at the back, four medium, two small at the
 front; drawn cutouts in `apps/web/public/builder`). The migration never overwrites a layout or cutout set in admin.
-The sample bouquet is still on free placement.
+The sample bouquet followed the same day (`0026_sample_bouquet_layout.py`): twelve stem places in a fan, three for
+greenery, one for a ribbon, and the kraft wrap as an included item shown as a tag. Slot layers now go up to 1199;
+1101 and above is drawn in front of the container's front layer (used by the ribbon and the tag).
 
 | Slice | Where |
 |---|---|

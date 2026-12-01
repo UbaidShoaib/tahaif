@@ -112,12 +112,12 @@ export function SlotLayoutEditor({
 
   const save = () => {
     if (!selected || !draft) return;
-    const z = wholeNumber(draft.z, 0, 1000);
+    const z = wholeNumber(draft.z, 0, 1199);
     const left = wholeNumber(draft.left, 0, 100);
     const top = wholeNumber(draft.top, 0, 100);
     const tilt = Number(draft.tilt);
     if (!draft.label.trim()) return setError("Give the place a name, like “Back left”.");
-    if (z === null) return setError("Layer must be a whole number from 0 to 1000.");
+    if (z === null) return setError("Layer must be a whole number from 0 to 1199.");
     if (left === null || top === null) return setError("Left and top must be whole numbers from 0 to 100.");
     if (!Number.isFinite(tilt) || Math.abs(tilt) > 180) return setError("Tilt must be between -180 and 180.");
     setError(null);
@@ -243,7 +243,7 @@ export function SlotLayoutEditor({
                 <FormField label="Top %">
                   {(p) => <Input {...p} inputMode="numeric" value={draft.top} onChange={(e) => set({ top: e.target.value })} />}
                 </FormField>
-                <FormField label="Layer" hint="Higher = in front">
+                <FormField label="Layer" hint="Higher = in front. 1101+ sits over the front of the basket or wrap.">
                   {(p) => <Input {...p} inputMode="numeric" value={draft.z} onChange={(e) => set({ z: e.target.value })} />}
                 </FormField>
                 <FormField label="Tilt (degrees)">

@@ -192,7 +192,10 @@ class BuilderSlotCreate(BaseModel):
     x: Coord
     y: Coord
     size: SizeValue = "m"
-    z: int = Field(default=0, ge=0, le=1000, description="Higher is drawn in front")
+    z: int = Field(
+        default=0, ge=0, le=1199,
+        description="Higher is drawn in front; 1101 and up sits in front of the container's front layer",
+    )
     rotation: float = Field(default=0, ge=-180, le=180)
     accepts_roles: list[RoleValue] | None = Field(default=None, description="null = any role")
     preset_component_id: uuid.UUID | None = Field(
@@ -208,7 +211,7 @@ class BuilderSlotUpdate(BaseModel):
     x: Coord | None = None
     y: Coord | None = None
     size: SizeValue | None = None
-    z: int | None = Field(default=None, ge=0, le=1000)
+    z: int | None = Field(default=None, ge=0, le=1199)
     rotation: float | None = Field(default=None, ge=-180, le=180)
     accepts_roles: list[RoleValue] | None = None
     preset_component_id: uuid.UUID | None = None
