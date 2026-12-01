@@ -8,6 +8,8 @@ pre-production-cutover).
 ## [Unreleased]
 
 ### Added
+- **The sample hamper has a designed basket** (migration 0025). Eight places and drawn artwork for its six items,
+  so the live builder shows the new look without any admin setup.
 - **Build-your-own looks real, and can be a deal** (ADR 0016, migration 0024). A builder can define
   places inside its container; items have a size, snap into a place that fits, and are drawn as
   background-free cutouts sitting inside a basket or wrap (uploaded art, or a built-in drawing), with

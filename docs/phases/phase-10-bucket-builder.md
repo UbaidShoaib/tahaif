@@ -16,7 +16,10 @@ Design and rationale: ADR 0014. Status: **deployed (2026-10-26).**
 
 ## Slot layouts and deals (ADR 0016, 2026-11-30)
 
-Status: **deployed (2026-11-30); no layouts are configured in production yet.** Migration `0024`.
+Status: **deployed (2026-11-30).** Migration `0024`. The sample hamper got its layout on 2026-12-02 through the
+data migration `0025_sample_hamper_layout.py` (eight places: two large at the back, four medium, two small at the
+front; drawn cutouts in `apps/web/public/builder`). The migration never overwrites a layout or cutout set in admin.
+The sample bouquet is still on free placement.
 
 | Slice | Where |
 |---|---|
