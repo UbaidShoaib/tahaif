@@ -151,13 +151,23 @@ export const catalogApi = {
   },
 };
 
-export function primaryImage(product: Product): string {
+/** How many stand-in photos there are in public/catalog (bouquet-bar-01.jpg … NN). */
+const STAND_INS = 28;
+
+/**
+ * The photo shown for a product that has none of its own: one of the shop's own
+ * arrangement photos, always the same one for the same product so cards, the
+ * product page and link previews agree.
+ */
+export function standInImage(key: string): string {
+  let hash = 0;
+  for (const ch of key) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return `/catalog/bouquet-bar-${String((hash % STAND_INS) + 1).padStart(2, "0")}.jpg`;
+}
+
+export function primaryImage(product: Pick<Product, "images" | "slug">): string {
   const primary = product.images.find((i) => i.is_primary);
-  return (
-    primary?.url ??
-    product.images[0]?.url ??
-    "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=800"
-  );
+  return primary?.url ?? product.images[0]?.url ?? standInImage(product.slug);
 }
 
 /** A size can be bought unless its stock is counted and gone. */

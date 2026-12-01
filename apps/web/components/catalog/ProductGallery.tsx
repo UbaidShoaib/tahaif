@@ -7,16 +7,23 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ProductImage } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
-const FALLBACK = "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=800";
-
 /**
  * Product images: a main image with previous/next buttons, swipeable on
  * phones (horizontal scroll-snap), and a row of thumbnail buttons.
  * Arrow keys move between images when the gallery has focus.
  */
-export function ProductGallery({ images, productName }: { images: ProductImage[]; productName: string }) {
+export function ProductGallery({
+  images,
+  productName,
+  fallback,
+}: {
+  images: ProductImage[];
+  productName: string;
+  /** Shown when the product has no photo of its own. */
+  fallback: string;
+}) {
   const sorted = [...images].sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order);
-  const slides = sorted.length > 0 ? sorted : [{ id: "fallback", url: FALLBACK, alt_text: null, sort_order: 0, is_primary: true }];
+  const slides = sorted.length > 0 ? sorted : [{ id: "fallback", url: fallback, alt_text: null, sort_order: 0, is_primary: true }];
   const [index, setIndex] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
   const count = slides.length;

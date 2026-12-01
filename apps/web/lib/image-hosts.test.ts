@@ -17,6 +17,12 @@ describe("image hosts", () => {
     expect(isOptimizable("https://evil.tahaif.pk.attacker.test/x.jpg")).toBe(false);
   });
 
+  it("optimises our own files in /public, except SVGs and protocol-relative links", () => {
+    expect(isOptimizable("/catalog/bouquet-bar-01.jpg")).toBe(true);
+    expect(isOptimizable("/builder/teddy.svg")).toBe(false);
+    expect(isOptimizable("//vendor-site.example/cake.jpg")).toBe(false);
+  });
+
   it("adds hosts from NEXT_PUBLIC_IMAGE_HOSTS", () => {
     const hosts = imageHosts(" media.example.net , *.r2.dev ");
     expect(isOptimizable("https://media.example.net/a.jpg", hosts)).toBe(true);

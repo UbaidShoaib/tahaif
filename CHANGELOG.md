@@ -8,6 +8,8 @@ pre-production-cutover).
 ## [Unreleased]
 
 ### Added
+- **No more pizza stand-in.** A product with no photo of its own now shows one of 28 of the shop's own arrangement
+  photos (`apps/web/public/catalog`), the same one each time for a given product, instead of a stock pizza picture.
 - **The sample bouquet has a designed wrap** (migration 0026). Twelve stem places, greenery, a ribbon place and the
   kraft wrap included; a place's layer can now be set above the container's front (1101–1199).
 - **The sample hamper has a designed basket** (migration 0025). Eight places and drawn artwork for its six items,

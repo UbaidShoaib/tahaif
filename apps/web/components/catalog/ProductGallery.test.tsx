@@ -13,6 +13,7 @@ describe("ProductGallery", () => {
   it("puts the primary image first and describes each image", () => {
     render(
       <ProductGallery
+        fallback="/catalog/bouquet-bar-01.jpg"
         productName="Fudge Cake"
         images={[img("side", { sort_order: 1 }), img("front", { is_primary: true, alt_text: "Cake from the front" })]}
       />,
@@ -23,7 +24,7 @@ describe("ProductGallery", () => {
   });
 
   it("switches images with thumbnails and marks the current one", async () => {
-    render(<ProductGallery productName="Cake" images={[img("a"), img("b"), img("c")]} />);
+    render(<ProductGallery fallback="/catalog/bouquet-bar-01.jpg" productName="Cake" images={[img("a"), img("b"), img("c")]} />);
     expect(screen.getByText("1 / 3")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Show image 3 of 3" }));
     expect(screen.getByText("3 / 3")).toBeInTheDocument();
@@ -32,8 +33,15 @@ describe("ProductGallery", () => {
     expect(screen.getByText("1 / 3")).toBeInTheDocument();
   });
 
+  it("shows the stand-in photo when the product has none of its own", () => {
+    render(<ProductGallery fallback="/catalog/bouquet-bar-07.jpg" productName="Cake" images={[]} />);
+    const shown = screen.getAllByRole("img", { hidden: true }).filter((el) => el.getAttribute("alt"));
+    expect(shown[0].getAttribute("src")).toContain("bouquet-bar-07.jpg");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("shows a single image without carousel controls", () => {
-    render(<ProductGallery productName="Cake" images={[img("only")]} />);
+    render(<ProductGallery fallback="/catalog/bouquet-bar-01.jpg" productName="Cake" images={[img("only")]} />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

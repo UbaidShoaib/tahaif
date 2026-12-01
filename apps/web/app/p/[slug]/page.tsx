@@ -107,7 +107,7 @@ export default async function ProductPage({ params }: Props) {
       <div className="mt-4 grid gap-8 md:grid-cols-2 md:gap-10 lg:gap-16">
         {/* The photos stay in view while the buyer works through the buy box */}
         <div className="md:sticky md:top-24 md:self-start">
-          <ProductGallery images={product.images} productName={product.name} />
+          <ProductGallery images={product.images} productName={product.name} fallback={img} />
         </div>
 
         {/* Details */}

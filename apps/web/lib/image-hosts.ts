@@ -31,6 +31,8 @@ function matches(pattern: string, hostname: string): boolean {
 
 /** True when next/image can optimise this URL; false means render it with `unoptimized`. */
 export function isOptimizable(src: string, hosts: ImageHost[] = imageHosts()): boolean {
+  // Our own files in /public: next/image resizes those without any host being listed.
+  if (src.startsWith("/") && !src.startsWith("//")) return !src.split("?")[0].toLowerCase().endsWith(".svg");
   try {
     const url = new URL(src);
     // next/image won't process SVGs (dangerouslyAllowSVG is off), so serve them as-is.
@@ -38,6 +40,6 @@ export function isOptimizable(src: string, hosts: ImageHost[] = imageHosts()): b
     const protocol = url.protocol.replace(":", "");
     return hosts.some((h) => h.protocol === protocol && matches(h.hostname, url.hostname));
   } catch {
-    return false; // relative or malformed: let the browser load it as-is
+    return false; // malformed: let the browser load it as-is
   }
 }
