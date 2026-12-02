@@ -154,8 +154,14 @@ def _picked(msg: Inbound, prefix: str) -> str | None:
 def _image(product: Product) -> str | None:
     primary = next((img for img in product.images if img.is_primary), None)
     chosen = primary or (product.images[0] if product.images else None)
+    if not chosen:
+        return None
+    url = chosen.url
+    # A photo served by the storefront itself ("/catalog/..."): make it absolute.
+    if url.startswith("/") and not url.startswith("//"):
+        url = get_settings().frontend_url.rstrip("/") + url
     # WhatsApp fetches the photo itself, so it must be a public absolute URL.
-    return chosen.url if chosen and chosen.url.startswith("https://") else None
+    return url if url.startswith("https://") else None
 
 
 def _city_link(product: Product, city_id: uuid.UUID) -> ProductCity | None:

@@ -683,3 +683,24 @@ async def test_sent_approval_is_ticked_off_in_the_staff_queue(db: AsyncSession, 
     assert await OrderRepository(db).get_message(order_id, "payment_received") is not None
     await engine.dispose()
 
+
+
+def test_product_photo_for_whatsapp_must_be_a_public_https_link(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A photo the storefront serves itself is made absolute; anything not https is left out."""
+    from types import SimpleNamespace
+
+    from app.services import whatsapp_bot_service
+
+    def product(url: str) -> Any:
+        return SimpleNamespace(images=[SimpleNamespace(url=url, is_primary=True)])
+
+    monkeypatch.setattr(get_settings(), "frontend_url", "https://shop.example/")
+    assert whatsapp_bot_service._image(product("/catalog/products/cash-bouquet.jpg")) == (
+        "https://shop.example/catalog/products/cash-bouquet.jpg"
+    )
+    assert whatsapp_bot_service._image(product("https://cdn.example/a.jpg")) == "https://cdn.example/a.jpg"
+    assert whatsapp_bot_service._image(product("//cdn.example/a.jpg")) is None
+    assert whatsapp_bot_service._image(SimpleNamespace(images=[])) is None
+
+    monkeypatch.setattr(get_settings(), "frontend_url", "http://localhost:3000")
+    assert whatsapp_bot_service._image(product("/catalog/products/cash-bouquet.jpg")) is None
