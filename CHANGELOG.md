@@ -8,6 +8,8 @@ pre-production-cutover).
 ## [Unreleased]
 
 ### Added
+- **34 more deal items** (migration 0029). Everything that could be cut cleanly from the shop's photos; nine reuse
+  catalogue products at their real prices, the rest carry placeholder prices.
 - **Build your own deal** (migration 0028, ADR 0016 addendum). A new builder kind arranges gifts on a shop counter
   with the shop's name on the sign, using items cut out of the shop's own photos. Prices are placeholders for now.
 - **Bouquet Bar's first real catalogue** (migration 0027). 32 priced products with their own photos, a new

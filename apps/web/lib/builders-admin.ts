@@ -178,7 +178,7 @@ export const QUICK_LAYOUTS: Record<BuilderKind, SlotInput[]> = {
     { label: "Flowers", x: 0.22, y: 0.88, size: "l", z: 3, accepts_roles: ["flowers"] },
     { label: "Soft toy", x: 0.8, y: 0.9, size: "l", z: 4, accepts_roles: ["toy"] },
     { label: "Cake", x: 0.5, y: 0.9, size: "m", z: 5, accepts_roles: ["cake"] },
-    { label: "Treat left", x: 0.35, y: 0.95, size: "s", z: 6, accepts_roles: ["treat"] },
+    { label: "Treats", x: 0.37, y: 0.97, size: "l", z: 6, accepts_roles: ["treat"] },
     { label: "Treat right", x: 0.66, y: 0.95, size: "s", z: 6, accepts_roles: ["treat"] },
   ],
 };
