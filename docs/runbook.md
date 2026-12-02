@@ -284,10 +284,12 @@ Listing pages are cached for about a minute, so new products appear shortly afte
 To create the admin named in the file, add `-e ADMIN_PASSWORD=...` to the `exec`;
 an existing account with that email is promoted and keeps its password.
 
-The live shop currently holds the **sample** catalog
-(`apps/api/scripts/examples/catalog.sample.json`, 65 products named "SAMPLE …").
-Before launch, deactivate them: `update products set is_active = false where slug like 'sample-%';`
-then reindex.
+Since 2026-12-02 the live shop holds Bouquet Bar's first real catalogue: 32 products added by the data
+migration `0027_bouquet_bar_catalogue.py`, with photos served by the storefront from
+`apps/web/public/catalog/products`. The **sample** catalog (`apps/api/scripts/examples/catalog.sample.json`,
+products named "SAMPLE …", including the two sample builders) is still in the database but hidden
+(`is_active = false`); switch a product back on from the admin product list. The API rebuilds the search
+index on every start (`scripts/start-api.sh`), so no manual reindex is needed after a deploy.
 
 ---
 

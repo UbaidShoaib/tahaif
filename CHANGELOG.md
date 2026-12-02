@@ -8,6 +8,9 @@ pre-production-cutover).
 ## [Unreleased]
 
 ### Added
+- **Bouquet Bar's first real catalogue** (migration 0027). 32 priced products with their own photos, a new
+  Cash Bouquets category and two new occasions (Sorry, Get Well Soon). Every SAMPLE product, including the two
+  sample builders, is hidden (not deleted). The API now refreshes the search index on every start.
 - **No more pizza stand-in.** A product with no photo of its own now shows one of 28 of the shop's own arrangement
   photos (`apps/web/public/catalog`), the same one each time for a given product, instead of a stock pizza picture.
 - **The sample bouquet has a designed wrap** (migration 0026). Twelve stem places, greenery, a ribbon place and the

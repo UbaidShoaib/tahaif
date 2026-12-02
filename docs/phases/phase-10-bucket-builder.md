@@ -22,6 +22,8 @@ front; drawn cutouts in `apps/web/public/builder`). The migration never overwrit
 The sample bouquet followed the same day (`0026_sample_bouquet_layout.py`): twelve stem places in a fan, three for
 greenery, one for a ribbon, and the kraft wrap as an included item shown as a tag. Slot layers now go up to 1199;
 1101 and above is drawn in front of the container's front layer (used by the ribbon and the tag).
+Both sample builders and their items were hidden with the rest of the sample catalogue on 2026-12-02 (migration
+`0027`), so **no builder is live** until one is set up with real items and prices; the layouts are kept.
 
 | Slice | Where |
 |---|---|
