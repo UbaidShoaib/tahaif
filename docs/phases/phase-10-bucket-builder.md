@@ -25,6 +25,11 @@ greenery, one for a ribbon, and the kraft wrap as an included item shown as a ta
 Both sample builders and their items were hidden with the rest of the sample catalogue on 2026-12-02 (migration
 `0027`), so **no builder is live** until one is set up with real items and prices; the layouts are kept.
 
+**Build Your Own Deal** (2026-12-02, migration `0028`, ADR 0016 addendum) is the live builder: kind `deal`, a
+counter scene with the shop's name on the sign, seven places and twelve items. Ten items are cut-outs from the
+shop's photos (`apps/web/public/builder/deal`); Small Teddy and Chocolate Box use drawings until photos exist.
+**All its prices are placeholders** entered for testing; the real ones come from the shop's price sheet.
+
 | Slice | Where |
 |---|---|
 | Slots, item sizes, cutouts, container art | `app/models/bucket.py` (`BuilderSlot`), `products.builder_art_*_url`, migration `0024_builder_slots.py` |
