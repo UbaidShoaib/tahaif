@@ -219,7 +219,7 @@ class ProductRead(BaseModel):
     updated_at: datetime
     builder_kind: str | None = Field(
         default=None,
-        description="Set on a build-your-own base (hamper or bouquet): send buyers to /build/{slug} "
+        description="Set on a build-your-own base (hamper, bouquet or deal): send buyers to /build/{slug} "
         "instead of adding it to the cart",
         examples=["bouquet"],
     )

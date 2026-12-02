@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { catalogApi, type Occasion, type Product } from "@/lib/catalog";
-import { bucketsApi, type BuilderSummary } from "@/lib/buckets";
+import { bucketsApi, kindLabel, type BuilderSummary } from "@/lib/buckets";
 import { categoryPhotos } from "@/lib/home";
 import { isOptimizable } from "@/lib/image-hosts";
 import { ProductCard } from "@/components/catalog/ProductCard";
@@ -200,7 +200,7 @@ export default async function HomePage() {
                     <span className="min-w-0">
                       <span className="block font-display text-lg leading-tight">{b.name}</span>
                       <span className="mt-1 block text-sm text-muted-foreground">
-                        {b.kind === "bouquet" ? "Bouquet" : "Hamper"} · start building →
+                        {kindLabel(b.kind)} · start building →
                       </span>
                     </span>
                   </Link>

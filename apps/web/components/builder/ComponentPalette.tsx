@@ -13,6 +13,11 @@ const ROLE_LABELS: Record<string, string> = {
   wrap: "Wrapping",
   ribbon: "Ribbon",
   item: "Gifts",
+  flowers: "Flowers",
+  cake: "Cake",
+  balloons: "Balloons",
+  toy: "Soft toys",
+  treat: "Chocolates & treats",
 };
 
 function PaletteItem({

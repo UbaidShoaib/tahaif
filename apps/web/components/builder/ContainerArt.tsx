@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { isOptimizable } from "@/lib/image-hosts";
 
-type Kind = "hamper" | "bouquet";
+type Kind = "hamper" | "bouquet" | "deal";
 type Layer = "back" | "front";
 
 /**
@@ -10,7 +10,18 @@ type Layer = "back" | "front";
  * Uses the builder's uploaded artwork when there is some, else a built-in drawing
  * in the brand colours (ADR 0016).
  */
-export function ContainerArt({ kind, layer, src }: { kind: Kind; layer: Layer; src: string | null }) {
+export function ContainerArt({
+  kind,
+  layer,
+  src,
+  sign,
+}: {
+  kind: Kind;
+  layer: Layer;
+  src: string | null;
+  /** A deal's counter carries the shop's name on a lit sign, as in the shop itself. */
+  sign?: string | null;
+}) {
   if (src) {
     return (
       <Image
@@ -22,6 +33,20 @@ export function ContainerArt({ kind, layer, src }: { kind: Kind; layer: Layer; s
         unoptimized={!isOptimizable(src)}
         data-testid={`art-${layer}`}
       />
+    );
+  }
+  if (kind === "deal") {
+    // Everything stands on the counter, so there is no front layer to hide behind.
+    if (layer === "front") return null;
+    return (
+      <svg
+        viewBox="0 0 100 100"
+        aria-hidden
+        data-testid="art-back"
+        className="pointer-events-none absolute inset-0 h-full w-full select-none"
+      >
+        <CounterBack sign={sign ?? null} />
+      </svg>
     );
   }
   const Drawing = kind === "hamper" ? (layer === "back" ? BasketBack : BasketFront) : layer === "back" ? WrapBack : WrapFront;
@@ -122,6 +147,68 @@ function WrapFront() {
       <path d="M40 82 C 46 86, 54 86, 60 82 L 59 86 C 54 90, 46 90, 41 86 Z" className="fill-primary" />
       <path d="M47 86 l-8 -5 v11 z M53 86 l8 -5 v11 z" className="fill-primary" />
       <circle cx="50" cy="86.5" r="2" className="fill-primary" stroke="white" strokeWidth="0.4" />
+    </>
+  );
+}
+
+/** A shop counter with shelves behind it and the shop's name on a lit sign. */
+function CounterBack({ sign }: { sign: string | null }) {
+  const words = (sign ?? "").trim().toUpperCase().split(/\s+/).filter(Boolean);
+  // Two short lines read like a shop sign; a long name stays on one line, shrunk to fit.
+  const lines = words.length === 2 && words.every((w) => w.length <= 9) ? words : words.length ? [words.join(" ")] : [];
+  const longest = Math.max(1, ...lines.map((l) => l.length));
+  const size = Math.min(5.2, 30 / longest);
+  const height = lines.length === 2 ? 15 : 10;
+  const width = Math.min(60, Math.max(26, longest * size * 0.72 + 8));
+  return (
+    <>
+      <defs>
+        <linearGradient id="deal-wall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="hsl(30 25% 97%)" />
+          <stop offset="1" stopColor="hsl(340 30% 95%)" />
+        </linearGradient>
+        <linearGradient id="deal-counter" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="hsl(0 0% 100%)" />
+          <stop offset="1" stopColor="hsl(30 18% 90%)" />
+        </linearGradient>
+        <radialGradient id="deal-glow">
+          <stop offset="0" stopColor="white" stopOpacity="0.95" />
+          <stop offset="1" stopColor="white" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="100" height="100" fill="url(#deal-wall)" />
+      {/* Arched shelf niches either side, as in the shop */}
+      {[4, 74].map((x) => (
+        <g key={x}>
+          <path d={`M${x} 76 V 30 a 11 11 0 0 1 22 0 V 76 Z`} fill="hsl(340 22% 92%)" />
+          <path d={`M${x} 44 h22 M${x} 60 h22`} stroke="hsl(0 0% 100%)" strokeWidth="1" />
+        </g>
+      ))}
+      {/* Centre panel */}
+      <rect x="30" y="6" width="40" height="70" fill="hsl(0 0% 100%)" opacity="0.7" />
+      {lines.length > 0 && (
+        <g data-testid="shop-sign">
+          <ellipse cx="50" cy={12 + height / 2} rx={width * 0.75} ry={height * 0.95} fill="url(#deal-glow)" />
+          <rect x={50 - width / 2} y="12" width={width} height={height} fill="white" stroke="hsl(220 15% 15%)" strokeWidth="0.7" />
+          {lines.map((line, i) => (
+            <text
+              key={line}
+              x="50"
+              y={12 + (lines.length === 2 ? 6.3 + i * 5.6 : height / 2 + size * 0.36)}
+              textAnchor="middle"
+              fontSize={size}
+              letterSpacing="0.6"
+              fontFamily="Georgia, 'Times New Roman', serif"
+              fill="hsl(220 15% 15%)"
+            >
+              {line}
+            </text>
+          ))}
+        </g>
+      )}
+      {/* The counter */}
+      <rect x="0" y="76" width="100" height="24" fill="url(#deal-counter)" />
+      <rect x="0" y="76" width="100" height="0.6" fill="hsl(30 15% 82%)" />
     </>
   );
 }

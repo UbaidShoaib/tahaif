@@ -1868,7 +1868,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set on a build-your-own base (hamper or bouquet): send buyers to /build/{slug} instead of adding it to the cart",
+            "description": "Set on a build-your-own base (hamper, bouquet or deal): send buyers to /build/{slug} instead of adding it to the cart",
             "examples": [
               "bouquet"
             ],
@@ -3233,7 +3233,8 @@
             "default": "hamper",
             "examples": [
               "hamper",
-              "bouquet"
+              "bouquet",
+              "deal"
             ],
             "title": "Kind",
             "type": "string"
@@ -3569,7 +3570,12 @@
               "stem",
               "filler",
               "wrap",
-              "ribbon"
+              "ribbon",
+              "flowers",
+              "cake",
+              "balloons",
+              "toy",
+              "treat"
             ],
             "title": "Role",
             "type": "string"
@@ -3678,7 +3684,12 @@
                   "stem",
                   "filler",
                   "wrap",
-                  "ribbon"
+                  "ribbon",
+                  "flowers",
+                  "cake",
+                  "balloons",
+                  "toy",
+                  "treat"
                 ],
                 "type": "string"
               },
@@ -3797,6 +3808,18 @@
             "title": "Product Id",
             "type": "string"
           },
+          "shop_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The shop making it; shown on the sign of a deal's counter",
+            "title": "Shop Name"
+          },
           "slots": {
             "description": "Empty = free placement; otherwise items snap into these places",
             "items": {
@@ -3831,7 +3854,8 @@
               {
                 "enum": [
                   "hamper",
-                  "bouquet"
+                  "bouquet",
+                  "deal"
                 ],
                 "type": "string"
               },
@@ -3884,7 +3908,12 @@
                     "stem",
                     "filler",
                     "wrap",
-                    "ribbon"
+                    "ribbon",
+                    "flowers",
+                    "cake",
+                    "balloons",
+                    "toy",
+                    "treat"
                   ],
                   "type": "string"
                 },
@@ -4044,7 +4073,12 @@
                     "stem",
                     "filler",
                     "wrap",
-                    "ribbon"
+                    "ribbon",
+                    "flowers",
+                    "cake",
+                    "balloons",
+                    "toy",
+                    "treat"
                   ],
                   "type": "string"
                 },
@@ -7240,7 +7274,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set on a build-your-own base (hamper or bouquet): send buyers to /build/{slug} instead of adding it to the cart",
+            "description": "Set on a build-your-own base (hamper, bouquet or deal): send buyers to /build/{slug} instead of adding it to the cart",
             "examples": [
               "bouquet"
             ],

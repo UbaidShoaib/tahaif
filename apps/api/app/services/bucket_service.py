@@ -75,6 +75,7 @@ class _Builder:
     base: Product
     components: dict[uuid.UUID, BuilderComponent]
     slots: dict[uuid.UUID, BuilderSlot]
+    shop_name: str | None = None
 
     @property
     def slotted(self) -> bool:
@@ -174,6 +175,7 @@ class _Builder:
             ],
             art_back=self.base.builder_art_back_url,
             art_front=self.base.builder_art_front_url,
+            shop_name=self.shop_name,
         )
 
 
@@ -199,6 +201,7 @@ async def _load_builder(db: AsyncSession, base: Product) -> _Builder:
         base=base,
         components={c.component_product_id: c for c in components},
         slots={sl.id: sl for sl in slots},
+        shop_name=await repo.shop_name(base.vendor_id),
     )
 
 

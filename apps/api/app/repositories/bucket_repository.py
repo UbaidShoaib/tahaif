@@ -6,7 +6,7 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.sql import Select
 
 from app.models.bucket import BuilderComponent, BuilderSlot, CustomBucket
-from app.models.catalog import Product
+from app.models.catalog import Product, Vendor
 
 
 class BuilderRepository:
@@ -20,6 +20,10 @@ class BuilderRepository:
             .options(selectinload(Product.images))
         )
         return result.scalar_one_or_none()
+
+    async def shop_name(self, vendor_id: uuid.UUID) -> str | None:
+        """The name of the shop a builder belongs to."""
+        return (await self._db.execute(select(Vendor.name).where(Vendor.id == vendor_id))).scalar_one_or_none()
 
     async def list_components(self, builder_product_id: uuid.UUID) -> list[BuilderComponent]:
         result = await self._db.execute(
@@ -77,7 +81,9 @@ class BuilderRepository:
 
     async def get_base(self, product_id: uuid.UUID) -> Product | None:
         result = await self._db.execute(
-            select(Product).where(Product.id == product_id).options(selectinload(Product.images))
+            select(Product)
+            .where(Product.id == product_id)
+            .options(selectinload(Product.images), selectinload(Product.vendor))
         )
         return result.scalar_one_or_none()
 

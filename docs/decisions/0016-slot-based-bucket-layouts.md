@@ -92,3 +92,20 @@ container, and we want deals: a hamper that already has some items in it.
 - Swapping two items by dropping one on the other.
 - Vendors setting up their own layouts.
 - Builder strings are still hard-coded English (no `messages/*.json` keys).
+
+## Addendum (2026-12-02): the "deal" kind
+
+A third builder kind, `deal`, models what the shop actually sells: several gifts arranged on its counter
+(a flower piece, a cake, balloons, a soft toy, treats) rather than items packed into one container.
+
+- **Scene, not container.** The built-in art is a shop counter with shelves behind it; nothing is drawn in
+  front, because items stand on the counter instead of sitting inside a rim.
+- **The shop's name is on the sign.** `BuilderRead.shop_name` carries the vendor's name and the scene draws it
+  on a lit sign, so the brand comes from data and stays white-label (ADR 0006). No name, no sign.
+- **One place per kind of gift.** Five new item roles (`flowers`, `cake`, `balloons`, `toy`, `treat`) pair
+  with `accepts_roles` on the places, so a cake can only go where the cake goes.
+- **Real items.** Cut-outs are made from the shop's own photos with background removal done offline and
+  checked by eye; an item hidden behind another in every photo cannot be cut out and needs its own photo.
+
+Uploaded container artwork still overrides the built-in scene, as for the other kinds.
+

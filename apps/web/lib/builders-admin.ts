@@ -1,8 +1,10 @@
 /** Admin API for build-your-own builders (ADR 0014) and their slot layouts (ADR 0016). */
 import { apiFetch } from "@/lib/api";
 
-export type BuilderKind = "hamper" | "bouquet";
-export type ComponentRole = "item" | "stem" | "filler" | "wrap" | "ribbon";
+export type BuilderKind = "hamper" | "bouquet" | "deal";
+export type ComponentRole =
+  | "item" | "stem" | "filler" | "wrap" | "ribbon"
+  | "flowers" | "cake" | "balloons" | "toy" | "treat";
 export type Size = "s" | "m" | "l";
 export type ArtLayer = "back" | "front";
 
@@ -19,6 +21,11 @@ export const ROLE_OPTIONS: { value: ComponentRole; label: string }[] = [
   { value: "filler", label: "Filler" },
   { value: "wrap", label: "Wrapping" },
   { value: "ribbon", label: "Ribbon" },
+  { value: "flowers", label: "Flowers (deal)" },
+  { value: "cake", label: "Cake (deal)" },
+  { value: "balloons", label: "Balloons (deal)" },
+  { value: "toy", label: "Soft toy (deal)" },
+  { value: "treat", label: "Chocolates & treats (deal)" },
 ];
 
 export type AdminBuilderComponent = {
@@ -163,6 +170,16 @@ export const QUICK_LAYOUTS: Record<BuilderKind, SlotInput[]> = {
     { label: "Middle right", x: 0.62, y: 0.52, size: "m", z: 2, rotation: 6 },
     { label: "Front left", x: 0.44, y: 0.64, size: "s", z: 3 },
     { label: "Front right", x: 0.56, y: 0.64, size: "s", z: 3 },
+  ],
+  // A deal: balloons float behind, everything else stands on the counter.
+  deal: [
+    { label: "Balloons left", x: 0.22, y: 0.5, size: "l", z: 1, accepts_roles: ["balloons"] },
+    { label: "Balloons right", x: 0.78, y: 0.5, size: "l", z: 1, accepts_roles: ["balloons"] },
+    { label: "Flowers", x: 0.22, y: 0.88, size: "l", z: 3, accepts_roles: ["flowers"] },
+    { label: "Soft toy", x: 0.8, y: 0.9, size: "l", z: 4, accepts_roles: ["toy"] },
+    { label: "Cake", x: 0.5, y: 0.9, size: "m", z: 5, accepts_roles: ["cake"] },
+    { label: "Treat left", x: 0.35, y: 0.95, size: "s", z: 6, accepts_roles: ["treat"] },
+    { label: "Treat right", x: 0.66, y: 0.95, size: "s", z: 6, accepts_roles: ["treat"] },
   ],
 };
 

@@ -46,7 +46,7 @@ export const builderSchema = z.object({
   product_id: z.string(),
   slug: z.string(),
   name: z.string(),
-  kind: z.enum(["hamper", "bouquet"]),
+  kind: z.enum(["hamper", "bouquet", "deal"]),
   image: z.string().nullable(),
   base_price_pkr: z.number().int(),
   min_items: z.number().int(),
@@ -56,6 +56,8 @@ export const builderSchema = z.object({
   slots: z.array(slotSchema).default([]),
   art_back: z.string().nullable().default(null),
   art_front: z.string().nullable().default(null),
+  /** The shop making it; a deal shows it on the sign behind the counter. */
+  shop_name: z.string().nullable().default(null),
 });
 
 export const pieceSchema = z.object({
@@ -139,7 +141,7 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
 ]);
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
 
-export type BuilderSummary = { slug: string; name: string; kind: "hamper" | "bouquet"; image: string | null; base_price_pkr: number };
+export type BuilderSummary = { slug: string; name: string; kind: BuilderKind; image: string | null; base_price_pkr: number };
 
 export const bucketsApi = {
   /** Live builders with items, for the home page. */
@@ -232,3 +234,13 @@ export function remainingFor(bucket: Bucket, component: BuilderComponent): numbe
 }
 
 export const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+export type BuilderKind = "hamper" | "bouquet" | "deal";
+
+/** What buyers call each kind of build-your-own. */
+export const KIND_NOUN: Record<BuilderKind, string> = { hamper: "hamper", bouquet: "bouquet", deal: "deal" };
+export const kindNoun = (kind: string | null | undefined): string => KIND_NOUN[kind as BuilderKind] ?? "hamper";
+export const kindLabel = (kind: string | null | undefined): string => {
+  const noun = kindNoun(kind);
+  return noun[0].toUpperCase() + noun.slice(1);
+};

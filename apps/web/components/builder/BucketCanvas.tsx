@@ -5,7 +5,7 @@ import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { motion, useReducedMotion } from "framer-motion";
 import { Lock, X } from "lucide-react";
-import { fits, freeSlots, SIZE_WIDTH, type Builder, type Editor, type Piece, type Size, type Slot } from "@/lib/buckets";
+import { fits, freeSlots, kindNoun, SIZE_WIDTH, type Builder, type BuilderKind, type Editor, type Piece, type Size, type Slot } from "@/lib/buckets";
 import { cn } from "@/lib/utils";
 import { ContainerArt } from "./ContainerArt";
 import { PieceVisual } from "./PieceImage";
@@ -65,7 +65,7 @@ function PlacedPiece({
   onRemove,
 }: {
   piece: Piece;
-  kind: "hamper" | "bouquet";
+  kind: BuilderKind;
   slotted: boolean;
   disabled: boolean;
   selected: boolean;
@@ -156,7 +156,7 @@ export function BucketCanvas({
   onMoveToSlot,
   onPointer,
 }: {
-  builder: Pick<Builder, "kind" | "slots" | "components" | "art_back" | "art_front">;
+  builder: Pick<Builder, "kind" | "slots" | "components" | "art_back" | "art_front"> & { shop_name?: string | null };
   pieces: Piece[];
   editors: Editor[];
   cursors: Record<string, { x: number; y: number }>;
@@ -189,7 +189,7 @@ export function BucketCanvas({
     <div
       ref={setNodeRef}
       role="region"
-      aria-label={kind === "bouquet" ? "Your bouquet" : "Your hamper"}
+      aria-label={`Your ${kindNoun(kind)}`}
       onPointerMove={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         onPointer((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
@@ -203,7 +203,7 @@ export function BucketCanvas({
         isOver && !slotted && "border-primary bg-primary/5",
       )}
     >
-      {slotted && <ContainerArt kind={kind} layer="back" src={builder.art_back} />}
+      {slotted && <ContainerArt kind={kind} layer="back" src={builder.art_back} sign={builder.shop_name} />}
       {pieces.length === 0 && (
         <p className="absolute inset-x-0 top-0 z-[1200] p-4 text-center text-sm text-muted-foreground">
           {slotted ? "Tap + on an item, or drag it to a place" : "Drag items here, or tap + to add them"}

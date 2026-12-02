@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { catalogApi, primaryImage } from "@/lib/catalog";
+import { kindNoun } from "@/lib/buckets";
 import { loyaltyApi } from "@/lib/loyalty";
 import { VariantPicker } from "@/components/catalog/VariantPicker";
 import { Button } from "@/components/ui/button";
@@ -140,7 +141,7 @@ export default async function ProductPage({ params }: Props) {
               </p>
               <Button asChild size="lg" className="w-full sm:w-auto">
                 <Link href={`/build/${product.slug}`}>
-                  Start building your {product.builder_kind === "bouquet" ? "bouquet" : "hamper"}
+                  Start building your {kindNoun(product.builder_kind)}
                 </Link>
               </Button>
             </div>

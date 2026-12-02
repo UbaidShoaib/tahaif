@@ -10,7 +10,7 @@ const widthOf = (size: string) => SIZE_WIDTH[(size in SIZE_WIDTH ? size : "m") a
  */
 export function BucketLayoutView({ layout, name }: { layout: BucketLayout; name: string }) {
   if (layout.pieces.length === 0) return null;
-  const kind = layout.kind === "bouquet" ? "bouquet" : "hamper";
+  const kind = layout.kind === "bouquet" || layout.kind === "deal" ? layout.kind : "hamper";
   const placed = layout.pieces.some((p) => p.slot_label);
   return (
     <details className="rounded-lg border p-2 text-sm">

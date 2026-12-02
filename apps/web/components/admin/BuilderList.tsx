@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { kindLabel } from "@/lib/buckets";
 import Link from "next/link";
 import { ExternalLink, Pencil } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -47,7 +48,7 @@ export function BuilderList({ token }: { token: string }) {
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{b.name}</p>
                 <p className="text-sm text-muted-foreground">
-                  {b.vendor_name} · {b.builder_kind === "bouquet" ? "Bouquet" : "Hamper"} · from {formatPrice(b.base_price_pkr)} ·{" "}
+                  {b.vendor_name} · {kindLabel(b.builder_kind)} · from {formatPrice(b.base_price_pkr)} ·{" "}
                   {b.min_items}–{b.max_items ?? "any"} items · {b.bucket_count} started
                 </p>
               </div>

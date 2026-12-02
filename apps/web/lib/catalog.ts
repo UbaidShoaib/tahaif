@@ -53,7 +53,7 @@ export type Product = {
   vendor: VendorSummary | null;
   updated_at?: string;
   /** A build-your-own base: buyers fill it at /build/{slug} instead of adding it to the cart. */
-  builder_kind?: "hamper" | "bouquet" | null;
+  builder_kind?: "hamper" | "bouquet" | "deal" | null;
 };
 
 export type PaginatedProducts = {

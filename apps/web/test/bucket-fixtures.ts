@@ -40,6 +40,7 @@ export function bucket(over: Partial<Bucket> = {}): Bucket {
       product_id: "base", slug: "byo", name: "Build Your Own Bouquet", kind: "bouquet", image: null,
       base_price_pkr: 50000, min_items: 2, max_items: 5, components: [rose, wrap],
       slots: [], art_back: null, art_front: null,
+    shop_name: null,
     },
     status: "draft",
     version: 0,

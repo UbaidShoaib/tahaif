@@ -177,6 +177,7 @@ export function BuilderEditor({
                   <option value="">Not a builder (ordinary product)</option>
                   <option value="hamper">Hamper / gift box</option>
                   <option value="bouquet">Bouquet</option>
+                  <option value="deal">Deal on a counter</option>
                 </Select>
               )}
             </FormField>

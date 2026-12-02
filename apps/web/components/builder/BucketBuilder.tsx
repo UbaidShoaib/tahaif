@@ -306,7 +306,7 @@ export function BucketBuilder({ bucketId, shareToken }: { bucketId: string; shar
           <aside className="space-y-4 max-lg:contents">
             <div className="rounded-xl border bg-card p-4 max-lg:order-4 lg:sticky lg:top-4">
               <dl className="space-y-1 text-sm">
-                <div className="flex justify-between"><dt>{kind === "bouquet" ? "Wrap & base" : "Basket"}</dt><dd><Price pkr={bucket.builder.base_price_pkr} /></dd></div>
+                <div className="flex justify-between"><dt>{kind === "bouquet" ? "Wrap & base" : kind === "deal" ? "Packing & setup" : "Basket"}</dt><dd><Price pkr={bucket.builder.base_price_pkr} /></dd></div>
                 <div className="flex justify-between"><dt>{bucket.item_count} items</dt><dd><Price pkr={bucket.components_total_pkr} /></dd></div>
                 <div className="flex justify-between border-t pt-2 text-base font-semibold"><dt>Total</dt><dd aria-live="polite"><Price pkr={bucket.total_pkr} /></dd></div>
               </dl>

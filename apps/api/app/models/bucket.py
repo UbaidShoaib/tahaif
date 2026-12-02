@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 class BuilderKind(enum.StrEnum):
     HAMPER = "hamper"
     BOUQUET = "bouquet"
+    DEAL = "deal"  # several gifts arranged on a shop counter (ADR 0016)
 
 
 class ComponentRole(enum.StrEnum):
@@ -34,6 +35,12 @@ class ComponentRole(enum.StrEnum):
     WRAP = "wrap"
     RIBBON = "ribbon"
     FILLER = "filler"
+    # What a deal is made of: each kind has its own place on the counter.
+    FLOWERS = "flowers"
+    CAKE = "cake"
+    BALLOONS = "balloons"
+    TOY = "toy"
+    TREAT = "treat"
 
 
 class BucketStatus(enum.StrEnum):

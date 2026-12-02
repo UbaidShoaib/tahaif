@@ -50,6 +50,7 @@ class BuilderRead(BaseModel):
     )
     art_back: str | None = Field(default=None, description="Container artwork drawn behind the items")
     art_front: str | None = Field(default=None, description="Container rim drawn over the items")
+    shop_name: str | None = Field(default=None, description="The shop making it; shown on the sign of a deal's counter")
 
 
 class BucketPiece(BaseModel):
@@ -104,7 +105,7 @@ class BucketLayoutPiece(BaseModel):
 class BucketLayout(BaseModel):
     """How a build-your-own bucket was arranged when it was ordered: the assembly guide."""
 
-    kind: str = Field(default="hamper", examples=["hamper", "bouquet"])
+    kind: str = Field(default="hamper", examples=["hamper", "bouquet", "deal"])
     art_back: str | None = None
     art_front: str | None = None
     pieces: list[BucketLayoutPiece] = Field(default_factory=list)
@@ -161,8 +162,8 @@ class BucketOpRequest(BaseModel):
 
 # ── Admin: setting up builders ────────────────────────────────────────────────
 
-BuilderKindValue = Literal["hamper", "bouquet"]
-RoleValue = Literal["item", "stem", "filler", "wrap", "ribbon"]
+BuilderKindValue = Literal["hamper", "bouquet", "deal"]
+RoleValue = Literal["item", "stem", "filler", "wrap", "ribbon", "flowers", "cake", "balloons", "toy", "treat"]
 
 
 class BuilderSettingsUpdate(BaseModel):

@@ -6,10 +6,11 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.bucket import BuilderComponent, BuilderKind, ComponentRole
-from app.models.catalog import Product, ProductCity
+from app.models.catalog import Product, ProductCity, Vendor
 from tests.test_cart import _login, _make_city, _make_user, _make_vendor
 from tests.test_guest_checkout import _place_body
 
@@ -66,6 +67,11 @@ async def test_builder_lists_components(client: AsyncClient, db: AsyncSession) -
     body = resp.json()
     assert body["kind"] == "bouquet"
     assert {c["product_id"] for c in body["components"]} == {str(rose.id), str(lily.id)}
+    # The shop's name travels with the builder: a deal shows it on the sign behind its counter.
+    vendor_name = (
+        await db.execute(select(Vendor.name).join(Product, Product.vendor_id == Vendor.id).where(Product.id == base.id))
+    ).scalar_one()
+    assert body["shop_name"] == vendor_name
 
 
 @pytest.mark.asyncio
