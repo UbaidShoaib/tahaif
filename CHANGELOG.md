@@ -8,6 +8,9 @@ pre-production-cutover).
 ## [Unreleased]
 
 ### Added
+- **Cakes from Layers, Pie in the Sky and Delizia** (migration 0030). 95 cakes listed under each bakery's own name
+  at the bakery's price + Rs 200, with a photo each, in the cities the bakery serves. Every description says we
+  deliver independently of the bakery.
 - **34 more deal items** (migration 0029). Everything that could be cut cleanly from the shop's photos; nine reuse
   catalogue products at their real prices, the rest carry placeholder prices.
 - **Build your own deal** (migration 0028, ADR 0016 addendum). A new builder kind arranges gifts on a shop counter
