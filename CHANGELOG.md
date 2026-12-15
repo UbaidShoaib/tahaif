@@ -14,6 +14,14 @@ pre-production-cutover).
   placed with it are unaffected.
 
 ### Added
+- **Build Your Own Deal, rebuilt** (ADR 0016 addendum, migration 0032). The shop's 31 catalogue bouquets and rose
+  boxes can now be picked as the deal's flowers at their real prices, each cut out from its own photo. The screen
+  is new: the picture stays in view while you choose from tabs of photo cards with search and a price sort; picking
+  another item swaps it in instead of saying "No space"; tapping an empty place shows what goes there; phones get
+  a bar along the bottom with the total and the checkout button. The cart line lists what is inside the deal.
+- The builder works on a poor connection: it loads without waiting for the live link, keeps working over plain
+  requests when that link is blocked, carries on with an unfinished deal when you come back, and says so when a
+  link has expired.
 - **33 more Bouquet Bar bouquets** (migration 0031). Bouquets, rose boxes and teddy bouquets from the shop's second
   set of photos, with generic names and descriptions and prices from Rs 2,000 to Rs 13,000.
 - **Cakes from Layers, Pie in the Sky and Delizia** (migration 0030). 95 cakes listed under each bakery's own name

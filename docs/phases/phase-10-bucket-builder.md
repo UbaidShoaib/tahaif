@@ -32,8 +32,19 @@ shop's photos (`apps/web/public/builder/deal`); Small Teddy and Chocolate Box us
 Migration `0029` added 34 more items (46 in all). Nine of them are existing catalogue products reused at their
 real prices; every other price is still a placeholder. The left treat place became a large one for bouquets and hampers.
 
+**Rebuilt for choosing (2026-12-16, ADR 0016 addendum, migration `0032`).** The deal now has 77 items: the shop's
+31 catalogue bouquets and rose boxes were added at their real prices, each with a cut-out from its product photo
+(`apps/web/public/builder/items`), and are listed first. The other 46 are unchanged, and **37 of those still carry
+placeholder prices**. The places were spread out so the cake and flowers are not hidden. The screen is a picture
+that stays in view, a tabbed picker with search and sort, swap instead of "No space", a bar with the total and
+checkout along the bottom on phones, and a draft that is resumed. It loads and edits over REST when the WebSocket
+is unavailable.
+
 | Slice | Where |
 |---|---|
+| Picker, swap, tap a place or an item | `components/builder/ItemPicker.tsx`, `BucketBuilder.tsx`, `pickAction` / `rolesOf` in `lib/buckets.ts`, `AddOp.replace` and `_Builder.make_room` in `bucket_service.py` |
+| REST-first load, REST edits while offline, resumed draft | `hooks/useBucketSocket.ts`, `stores/bucket.store.ts`, `app/build/[slug]/page.tsx`, `rememberDraft` / `recallDraft` |
+| Contents on the cart line | `CartItemRead.bucket_contents`, `components/cart/CartItemRow.tsx` |
 | Slots, item sizes, cutouts, container art | `app/models/bucket.py` (`BuilderSlot`), `products.builder_art_*_url`, migration `0024_builder_slots.py` |
 | Slot rules, presets, included items, layout snapshot | `bucket_service.py` (`_Builder.settle`, `_apply_slotted`, `add_to_cart`) |
 | Admin: slots, art and cutout endpoints | `builder_admin_service.py`; `/admin/products/{id}/builder/slots[/{id}]`, `/art/{back\|front}`, `/components/{id}/cutout[/generate]` |
@@ -60,3 +71,6 @@ Setting up a deal: Catalog → product → Build-your-own → set each item's si
 - Occasion pages don't link to builders yet (the home page does)
 - Automatic cutouts in production: the `cutout` extra isn't in `infra/Dockerfile.api` yet (ADR 0016)
 - Swapping two items by dropping one on the other; slotted bouquets with many stems
+- Real prices for the 37 placeholder-priced deal items
+- Bakery cakes in the deal: they belong to other shops, which the one-shop rule (ADR 0014) keeps out
+- Builder strings are still English only (no `messages/*.json` keys)

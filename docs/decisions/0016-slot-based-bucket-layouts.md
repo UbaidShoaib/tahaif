@@ -109,3 +109,28 @@ A third builder kind, `deal`, models what the shop actually sells: several gifts
 
 Uploaded container artwork still overrides the built-in scene, as for the other kinds.
 
+## Addendum (2026-12-16): picking, swapping and a builder that works on a poor connection
+
+With 77 items in the deal, the builder was rebuilt around choosing rather than around a list.
+
+- **Swap, don't refuse.** `add` takes `replace: true`: when the place is taken (or none that fits is free) the
+  item sitting there gives way, in `slot_id` if given, else in the snuggest place that fits. An item that comes
+  with the deal is never pushed out. Picking a second cake therefore changes the cake. This partly lifts
+  "no swap in v1" (decision 3); dropping one item onto another is still not a swap.
+- **The picker.** One tab per role, in the order a gift is put together (`rolesOf`), each a grid of photo
+  cards that add, swap in or remove; a search across every tab and a price sort once there are nine items or
+  more. Tapping an empty place opens the tab for what goes there; tapping an item in the picture selects it,
+  and the next pick takes its place. Dragging from the list is offered to mice only: on a touch screen it
+  would fight scrolling.
+- **REST first, socket second.** The bucket is loaded over REST as soon as the page opens, and while the
+  WebSocket is down edits go through `POST /buckets/{id}/edits`, which now also publishes to the bucket's
+  channel so people on the socket see them. A network that blocks WebSockets can still build and check out;
+  it only loses seeing other people's changes as they happen. A wrong or expired link says so.
+- **A draft is resumed.** The browser remembers its unfinished bucket per builder (`localStorage`,
+  `builder-draft:<slug>`); opening the builder again carries on with it while it is still a draft, including
+  after the line is taken back out of the cart.
+- **Catalogue products as items.** The shop's own bouquets go in at their catalogue price with a cut-out
+  made from the product photo (`apps/web/public/builder/items/<product slug>.webp`, migration 0032). The
+  one-shop rule of ADR 0014 still holds: another shop's products (the bakeries' cakes) are not in the builder.
+- **The cart line lists what is inside** (`CartItemRead.bucket_contents`).
+
