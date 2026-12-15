@@ -21,6 +21,8 @@ export interface CartItemRead {
   greeting_message: string | null;
   recipient_name: string | null;
   recipient_phone: string | null;
+  /** What a build-your-own line holds, e.g. "1 × Pink Lily Bouquet"; empty for an ordinary product. */
+  bucket_contents?: string[];
 }
 
 export interface CartRead {

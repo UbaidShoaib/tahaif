@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { motion, useReducedMotion } from "framer-motion";
-import { Lock, X } from "lucide-react";
+import { Lock, Plus, X } from "lucide-react";
 import { fits, freeSlots, kindNoun, SIZE_WIDTH, type Builder, type BuilderKind, type Editor, type Piece, type Size, type Slot } from "@/lib/buckets";
 import { cn } from "@/lib/utils";
 import { ContainerArt } from "./ContainerArt";
@@ -15,6 +15,46 @@ export const slotDropId = (slotId: string) => `slot:${slotId}`;
 
 /** What is being dragged or has been picked up with a tap, if anything. */
 type Carried = { size: Size; role?: string; fromSlot: string | null } | null;
+
+/** Things that hang in the air: they cast no shadow on the counter. */
+const FLOATING = new Set(["balloons"]);
+
+/**
+ * An empty place while nothing is in hand: a marker standing where the item would,
+ * which opens the picker at the things that go there.
+ */
+function PlaceMarker({ slot, onChoose }: { slot: Slot; onChoose?: () => void }) {
+  const floating = slot.accepts_roles?.every((r) => FLOATING.has(r)) ?? false;
+  const style = { left: `${slot.x * 100}%`, top: `${slot.y * 100}%`, zIndex: 1150 };
+  const body = (
+    <>
+      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-background/90 text-primary shadow-sm ring-1 ring-primary/30 transition-transform group-hover/place:scale-110 sm:h-9 sm:w-9">
+        <Plus aria-hidden className="h-4 w-4" />
+      </span>
+      <span className="mt-1 max-w-[5.5rem] truncate rounded-full bg-background/80 px-1.5 py-0.5 text-[10px] font-medium leading-tight text-foreground/80 sm:text-xs">
+        {slot.label}
+      </span>
+      {!floating && <span aria-hidden className="mt-0.5 h-1.5 w-10 rounded-[50%] bg-foreground/15 blur-[2px]" />}
+    </>
+  );
+  const className = "group/place absolute flex -translate-x-1/2 -translate-y-full flex-col items-center";
+  return onChoose ? (
+    <button
+      type="button"
+      onClick={onChoose}
+      aria-label={`Choose for ${slot.label}`}
+      data-testid={`place-${slot.id}`}
+      className={cn(className, "rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+      style={style}
+    >
+      {body}
+    </button>
+  ) : (
+    <span aria-hidden data-testid={`place-${slot.id}`} className={cn(className, "pointer-events-none")} style={style}>
+      {body}
+    </span>
+  );
+}
 
 /** A place in the container: a soft pad that lights up when the carried item fits. */
 function SlotPad({
@@ -34,7 +74,7 @@ function SlotPad({
   const className = cn(
     "absolute -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-2 border-dashed transition-all duration-200",
     occupied && "border-transparent",
-    !occupied && !carried && "border-foreground/20 bg-foreground/5",
+    !occupied && !carried && "border-transparent",
     !occupied && carried && !open && "border-foreground/10 opacity-40",
     open && "border-primary bg-primary/15 shadow-[0_0_0_4px_hsl(var(--primary)/0.15)]",
     open && isOver && "scale-110 bg-primary/30",
@@ -59,6 +99,7 @@ function PlacedPiece({
   piece,
   kind,
   slotted,
+  floating,
   disabled,
   selected,
   onSelect,
@@ -67,6 +108,7 @@ function PlacedPiece({
   piece: Piece;
   kind: BuilderKind;
   slotted: boolean;
+  floating: boolean;
   disabled: boolean;
   selected: boolean;
   onSelect: () => void;
@@ -97,6 +139,10 @@ function PlacedPiece({
         className={cn("relative aspect-square w-full", sitting ? "-translate-x-1/2 -translate-y-[88%]" : "-translate-x-1/2 -translate-y-1/2")}
         style={{ rotate: `${piece.rotation}deg` }}
       >
+        {/* Where it touches the counter: a soft, flat shadow right under it. */}
+        {sitting && !floating && piece.cutout && !isDragging && (
+          <span aria-hidden className="absolute bottom-[-2%] left-1/2 h-[9%] w-[72%] -translate-x-1/2 rounded-[50%] bg-black/35 blur-[6px]" />
+        )}
         <span
           ref={setNodeRef}
           {...listeners}
@@ -115,7 +161,7 @@ function PlacedPiece({
           )}
           style={{ transform: CSS.Translate.toString(transform) }}
         >
-          <PieceVisual cutout={piece.cutout} image={piece.image} round={kind === "bouquet"} sizes="(min-width: 1024px) 240px, 40vw" />
+          <PieceVisual cutout={piece.cutout} image={piece.image} round={kind === "bouquet"} floating={floating} sizes="(min-width: 1024px) 240px, 40vw" />
           {piece.qty > 1 && (
             <span className="absolute bottom-0 right-0 rounded bg-background/90 px-1 text-xs font-semibold tabular-nums">
               ×{piece.qty}
@@ -133,7 +179,7 @@ function PlacedPiece({
             onClick={onRemove}
             aria-label={`Remove ${piece.name}`}
             className={cn(
-              "absolute -right-1 -top-1 hidden h-7 w-7 items-center justify-center rounded-full bg-foreground text-background group-hover:flex group-focus-within:flex",
+              "absolute right-[6%] top-[6%] hidden h-7 w-7 items-center justify-center rounded-full bg-foreground text-background shadow-md group-hover:flex group-focus-within:flex",
               selected && "flex",
             )}
           >
@@ -152,9 +198,13 @@ export function BucketCanvas({
   cursors,
   you,
   disabled,
+  selectedKey: selectedProp,
+  onSelect,
+  onChoosePlace,
   onRemove,
   onMoveToSlot,
   onPointer,
+  className,
 }: {
   builder: Pick<Builder, "kind" | "slots" | "components" | "art_back" | "art_front"> & { shop_name?: string | null };
   pieces: Piece[];
@@ -162,15 +212,27 @@ export function BucketCanvas({
   cursors: Record<string, { x: number; y: number }>;
   you: string | null;
   disabled: boolean;
+  /** The tapped item, when the page around the canvas needs to know (to swap it). Kept here otherwise. */
+  selectedKey?: string | null;
+  onSelect?: (key: string | null) => void;
+  /** An empty place was tapped with nothing in hand: show what can go there. */
+  onChoosePlace?: (slot: Slot) => void;
   onRemove: (key: string) => void;
   onMoveToSlot: (key: string, slotId: string) => void;
   onPointer: (x: number, y: number) => void;
+  className?: string;
 }) {
   const { kind, slots } = builder;
   const slotted = slots.length > 0;
   const { setNodeRef, isOver } = useDroppable({ id: CANVAS_ID });
   const { active } = useDndContext();
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [ownSelected, setOwnSelected] = useState<string | null>(null);
+  const selectedKey = selectedProp === undefined ? ownSelected : selectedProp;
+  const setSelectedKey = (key: string | null) => {
+    setOwnSelected(key);
+    onSelect?.(key);
+  };
+  const roleOf = (componentId: string) => builder.components.find((c) => c.product_id === componentId)?.role;
   const selected = pieces.find((p) => p.key === selectedKey && !p.locked) ?? null;
 
   // The item in hand: one being dragged (from the palette or the bucket), or one tapped.
@@ -181,7 +243,7 @@ export function BucketCanvas({
   const carried: Carried = dragComponent
     ? { size: dragComponent.size, role: dragComponent.role, fromSlot: null }
     : held
-      ? { size: held.size, role: builder.components.find((c) => c.product_id === held.component_id)?.role, fromSlot: held.slot_id }
+      ? { size: held.size, role: roleOf(held.component_id), fromSlot: held.slot_id }
       : null;
   const free = new Set(freeSlots(slots, pieces).map((s) => s.id));
 
@@ -195,20 +257,27 @@ export function BucketCanvas({
         onPointer((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
       }}
       className={cn(
-        "relative isolate aspect-square w-full overflow-hidden rounded-2xl border-2 transition-colors",
+        // clip, not just hidden: an item hanging over the edge must never let the picture scroll inside its frame.
+        "relative isolate aspect-square w-full overflow-hidden overflow-clip rounded-2xl border-2 transition-colors",
         slotted
-          ? "border-transparent bg-gradient-to-b from-primary-soft/60 to-muted/60"
+          ? "border-transparent bg-gradient-to-b from-primary-soft/60 to-muted/60 shadow-sm ring-1 ring-border"
           : "border-dashed bg-muted/40",
         !slotted && kind === "hamper" && "bg-primary-soft/40",
         isOver && !slotted && "border-primary bg-primary/5",
+        className,
       )}
     >
       {slotted && <ContainerArt kind={kind} layer="back" src={builder.art_back} sign={builder.shop_name} />}
-      {pieces.length === 0 && (
+      {pieces.length === 0 && !slotted && (
         <p className="absolute inset-x-0 top-0 z-[1200] p-4 text-center text-sm text-muted-foreground">
-          {slotted ? "Tap + on an item, or drag it to a place" : "Drag items here, or tap + to add them"}
+          Drag items here, or tap + to add them
         </p>
       )}
+      {!disabled &&
+        !carried &&
+        slots.filter((s) => free.has(s.id)).map((s) => (
+          <PlaceMarker key={`marker:${s.id}`} slot={s} onChoose={onChoosePlace ? () => onChoosePlace(s) : undefined} />
+        ))}
       {!disabled &&
         slots.map((s) => (
           <SlotPad
@@ -225,9 +294,10 @@ export function BucketCanvas({
           piece={p}
           kind={kind}
           slotted={slotted}
+          floating={FLOATING.has(roleOf(p.component_id) ?? "")}
           disabled={disabled}
           selected={slotted && selectedKey === p.key}
-          onSelect={() => slotted && setSelectedKey((k) => (k === p.key ? null : p.key))}
+          onSelect={() => slotted && setSelectedKey(selectedKey === p.key ? null : p.key)}
           onRemove={() => onRemove(p.key)}
         />
       ))}

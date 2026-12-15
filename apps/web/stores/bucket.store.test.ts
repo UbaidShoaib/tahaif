@@ -35,6 +35,23 @@ describe("bucket store", () => {
     expect(s().bucket?.version).toBe(2);
   });
 
+  it("takes a bucket loaded over REST unless the socket already has a newer one", () => {
+    s().setLoadError("network");
+    s().setBucket(bucket({ version: 2 }));
+    expect([s().bucket?.version, s().loadError]).toEqual([2, null]);
+    s().setBucket(bucket({ version: 1, pieces: [piece()] }));
+    expect(s().bucket?.pieces).toEqual([]);
+    s().setBucket(bucket({ version: 2, pieces: [piece()] }));
+    expect(s().bucket?.pieces).toHaveLength(1);
+  });
+
+  it("drops an edit that could not be sent and says why", () => {
+    s().track("a", { op: "clear" });
+    s().fail("a", "Check your connection and try again.");
+    expect(s().pending.size).toBe(0);
+    expect(s().lastReject).toEqual({ id: "a", detail: "Check your connection and try again." });
+  });
+
   it("forgets cursors of people who left", () => {
     s().receive({ type: "cursor", by: "c2", x: 0.1, y: 0.2 });
     s().receive({ type: "presence", editors: [{ id: "me", name: "Me", color: "#000" }] });

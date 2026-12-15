@@ -36,6 +36,17 @@ describe("CartItemRow", () => {
     vi.mocked(useCartStore).mockReturnValue({ updateItem, removeItem });
   });
 
+  it("lists what a build-your-own line holds", () => {
+    render(
+      <CartItemRow
+        item={{ ...baseItem, product_name: "Build Your Own Deal", variant_name: null, bucket_contents: ["1 × Pink Lily Bouquet", "2 × Heart Balloons"] }}
+      />,
+    );
+    const inside = screen.getByRole("list", { name: "In your Build Your Own Deal" });
+    expect(inside).toHaveTextContent("1 × Pink Lily Bouquet");
+    expect(inside).toHaveTextContent("2 × Heart Balloons");
+  });
+
   it("shows the product name, variant, quantity and line total", () => {
     render(<CartItemRow item={baseItem} />);
     expect(screen.getByText("Red Roses Bouquet")).toBeInTheDocument();

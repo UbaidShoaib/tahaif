@@ -164,31 +164,58 @@ function CounterBack({ sign }: { sign: string | null }) {
     <>
       <defs>
         <linearGradient id="deal-wall" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="hsl(30 25% 97%)" />
-          <stop offset="1" stopColor="hsl(340 30% 95%)" />
+          <stop offset="0" stopColor="hsl(32 30% 96%)" />
+          <stop offset="1" stopColor="hsl(338 28% 93%)" />
+        </linearGradient>
+        <linearGradient id="deal-niche" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="hsl(338 22% 84%)" />
+          <stop offset="0.35" stopColor="hsl(338 24% 89%)" />
+          <stop offset="1" stopColor="hsl(338 26% 91%)" />
         </linearGradient>
         <linearGradient id="deal-counter" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="hsl(0 0% 100%)" />
-          <stop offset="1" stopColor="hsl(30 18% 90%)" />
+          <stop offset="0" stopColor="hsl(30 30% 99%)" />
+          <stop offset="0.55" stopColor="hsl(30 22% 95%)" />
+          <stop offset="1" stopColor="hsl(28 18% 88%)" />
+        </linearGradient>
+        <linearGradient id="deal-wall-shadow" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="black" stopOpacity="0.1" />
+          <stop offset="1" stopColor="black" stopOpacity="0" />
         </linearGradient>
         <radialGradient id="deal-glow">
           <stop offset="0" stopColor="white" stopOpacity="0.95" />
           <stop offset="1" stopColor="white" stopOpacity="0" />
         </radialGradient>
+        <radialGradient id="deal-light" cx="0.5" cy="0" r="0.9">
+          <stop offset="0" stopColor="white" stopOpacity="0.55" />
+          <stop offset="0.6" stopColor="white" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="deal-vignette" cx="0.5" cy="0.45" r="0.75">
+          <stop offset="0.7" stopColor="black" stopOpacity="0" />
+          <stop offset="1" stopColor="black" stopOpacity="0.08" />
+        </radialGradient>
       </defs>
       <rect width="100" height="100" fill="url(#deal-wall)" />
-      {/* Arched shelf niches either side, as in the shop */}
+      {/* Arched shelf niches either side, as in the shop: darker inside, glass shelves catching the light */}
       {[4, 74].map((x) => (
         <g key={x}>
-          <path d={`M${x} 76 V 30 a 11 11 0 0 1 22 0 V 76 Z`} fill="hsl(340 22% 92%)" />
-          <path d={`M${x} 44 h22 M${x} 60 h22`} stroke="hsl(0 0% 100%)" strokeWidth="1" />
+          <path d={`M${x - 0.8} 76 V 30 a 11.8 11.8 0 0 1 23.6 0 V 76 Z`} fill="hsl(30 30% 99%)" />
+          <path d={`M${x} 76 V 30 a 11 11 0 0 1 22 0 V 76 Z`} fill="url(#deal-niche)" />
+          {[44, 60].map((y) => (
+            <g key={y}>
+              <rect x={x} y={y} width="22" height="0.9" fill="hsl(0 0% 100%)" />
+              <rect x={x} y={y + 0.9} width="22" height="1.6" fill="black" opacity="0.05" />
+            </g>
+          ))}
         </g>
       ))}
-      {/* Centre panel */}
-      <rect x="30" y="6" width="40" height="70" fill="hsl(0 0% 100%)" opacity="0.7" />
+      {/* Centre panel with the light falling on it from above */}
+      <rect x="30" y="4" width="40" height="72" fill="hsl(0 0% 100%)" opacity="0.72" />
+      <rect x="30" y="4" width="40" height="72" fill="url(#deal-light)" />
+      <path d="M30 4 V 76 M70 4 V 76" stroke="hsl(338 20% 88%)" strokeWidth="0.3" />
       {lines.length > 0 && (
         <g data-testid="shop-sign">
           <ellipse cx="50" cy={12 + height / 2} rx={width * 0.75} ry={height * 0.95} fill="url(#deal-glow)" />
+          <rect x={50 - width / 2 + 0.5} y="12.6" width={width} height={height} fill="black" opacity="0.08" />
           <rect x={50 - width / 2} y="12" width={width} height={height} fill="white" stroke="hsl(220 15% 15%)" strokeWidth="0.7" />
           {lines.map((line, i) => (
             <text
@@ -206,9 +233,12 @@ function CounterBack({ sign }: { sign: string | null }) {
           ))}
         </g>
       )}
-      {/* The counter */}
+      {/* The counter: a pale top, the wall's shadow along the back of it, a lip at the front */}
       <rect x="0" y="76" width="100" height="24" fill="url(#deal-counter)" />
-      <rect x="0" y="76" width="100" height="0.6" fill="hsl(30 15% 82%)" />
+      <rect x="0" y="76" width="100" height="4" fill="url(#deal-wall-shadow)" />
+      <rect x="0" y="75.7" width="100" height="0.5" fill="hsl(30 14% 80%)" />
+      <rect x="0" y="98.6" width="100" height="1.4" fill="hsl(28 16% 82%)" />
+      <rect width="100" height="100" fill="url(#deal-vignette)" />
     </>
   );
 }

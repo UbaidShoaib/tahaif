@@ -1,15 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { bucketSocketUrl, serverMessageSchema, type BucketEdit } from "@/lib/buckets";
+import { ApiError } from "@/lib/api";
+import { bucketsApi, bucketSocketUrl, serverMessageSchema, type BucketEdit } from "@/lib/buckets";
 import { useBucketStore } from "@/stores/bucket.store";
 
 const PING_MS = 15_000;
 const CURSOR_MS = 80;
+const OFFLINE = "Check your connection and try again.";
 
 /**
- * Keeps one live connection to a shared bucket: reconnects with backoff, pings so
- * presence stays fresh, and feeds every server message to the bucket store.
+ * Keeps a shared bucket in step with the server.
+ *
+ * The bucket is loaded over REST straight away, so the page shows without waiting
+ * for the live connection; the WebSocket then carries edits and other people's
+ * changes, reconnecting with backoff. While it is down, edits go over REST instead,
+ * so a network that blocks WebSockets can still build and check out.
  */
 export function useBucketSocket(bucketId: string, shareToken: string, name: string) {
   const socket = useRef<WebSocket | null>(null);
@@ -22,8 +28,21 @@ export function useBucketSocket(bucketId: string, shareToken: string, name: stri
     let retry: ReturnType<typeof setTimeout> | undefined;
     let ping: ReturnType<typeof setInterval> | undefined;
 
+    const load = () =>
+      bucketsApi
+        .get(bucketId, shareToken)
+        .then((bucket) => {
+          if (!closed) useBucketStore.getState().setBucket(bucket);
+        })
+        .catch((err: unknown) => {
+          if (closed || useBucketStore.getState().bucket) return;
+          const gone = err instanceof ApiError && (err.status === 404 || err.status === 422);
+          useBucketStore.getState().setLoadError(gone ? "gone" : "network");
+        });
+
     const connect = () => {
-      store.setConnection("connecting");
+      // Only the first try reads as "connecting"; while retrying it stays "offline", so the notice doesn't blink.
+      if (attempt === 0) store.setConnection("connecting");
       const ws = new WebSocket(bucketSocketUrl(bucketId, shareToken, name));
       socket.current = ws;
 
@@ -48,12 +67,18 @@ export function useBucketSocket(bucketId: string, shareToken: string, name: stri
         socket.current = null;
         store.setConnection("offline");
         // 4404: wrong link or expired bucket; 4429: too many editors. Retrying won't help.
+        if (event.code === 4404) useBucketStore.getState().setLoadError("gone");
         if (event.code === 4404 || event.code === 4429) return;
         attempt += 1;
-        retry = setTimeout(connect, Math.min(10_000, 500 * 2 ** attempt));
+        retry = setTimeout(() => {
+          // Whatever changed while the socket was away, and a second go at a first load that failed.
+          void load();
+          connect();
+        }, Math.min(10_000, 500 * 2 ** attempt));
       };
     };
 
+    void load();
     connect();
     return () => {
       closed = true;
@@ -64,15 +89,34 @@ export function useBucketSocket(bucketId: string, shareToken: string, name: stri
     };
   }, [bucketId, shareToken, name]);
 
-  /** Send an edit; false when offline (the caller should tell the person). */
-  const send = useCallback((edit: BucketEdit): boolean => {
-    const ws = socket.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
-    const opId = crypto.randomUUID();
-    useBucketStore.getState().track(opId, edit);
-    ws.send(JSON.stringify({ type: "edit", client_op_id: opId, edit }));
-    return true;
-  }, []);
+  /** Send an edit: over the socket when it is open, else over REST. A refusal or a dead network ends up in `lastReject`. */
+  const send = useCallback(
+    (edit: BucketEdit): void => {
+      const opId = crypto.randomUUID();
+      const store = useBucketStore.getState();
+      store.track(opId, edit);
+      const ws = socket.current;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "edit", client_op_id: opId, edit }));
+        return;
+      }
+      bucketsApi
+        .edit(bucketId, shareToken, edit)
+        .then((bucket) => {
+          const st = useBucketStore.getState();
+          st.setBucket(bucket);
+          st.receive({ type: "ack", client_op_id: opId, version: bucket.version });
+        })
+        .catch((err: unknown) => {
+          useBucketStore.getState().fail(opId, err instanceof ApiError ? err.detail : OFFLINE);
+          // A refusal usually means someone else changed it first: show what is there now.
+          if (err instanceof ApiError) {
+            void bucketsApi.get(bucketId, shareToken).then((b) => useBucketStore.getState().setBucket(b), () => undefined);
+          }
+        });
+    },
+    [bucketId, shareToken],
+  );
 
   const sendCursor = useCallback((x: number, y: number) => {
     const now = Date.now();

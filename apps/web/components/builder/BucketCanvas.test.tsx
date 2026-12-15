@@ -100,6 +100,33 @@ describe("BucketCanvas", () => {
       expect(screen.queryByRole("button", { name: "Remove Teddy" })).not.toBeInTheDocument();
     });
 
+    it("marks the empty places, and a tap on one says which place to choose for", async () => {
+      const onChoosePlace = vi.fn();
+      const onSelect = vi.fn();
+      render(
+        <Dnd>
+          <BucketCanvas
+            {...slotted}
+            pieces={[chocolate]}
+            disabled={false}
+            onRemove={vi.fn()}
+            onChoosePlace={onChoosePlace}
+            onSelect={onSelect}
+            selectedKey={null}
+          />
+        </Dnd>,
+      );
+      // The chocolate sits in the front left place; the other two are marked.
+      expect(screen.getAllByRole("button", { name: /Choose for/ }).map((b) => b.getAttribute("aria-label"))).toEqual([
+        "Choose for Back", "Choose for Front right",
+      ]);
+      await userEvent.click(screen.getByRole("button", { name: "Choose for Back" }));
+      expect(onChoosePlace).toHaveBeenCalledWith(expect.objectContaining({ id: "s1" }));
+      // Selection belongs to the page when it asks for it.
+      await userEvent.click(screen.getByRole("button", { name: /Chocolate\. Drag or tap to move/ }));
+      expect(onSelect).toHaveBeenCalledWith("c1");
+    });
+
     it("moves a tapped item to a free place that fits", async () => {
       const onMoveToSlot = vi.fn();
       render(

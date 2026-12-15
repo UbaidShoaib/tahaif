@@ -20,11 +20,14 @@ export function PieceVisual({
   cutout,
   image,
   round = false,
+  floating = false,
   sizes,
 }: {
   cutout: string | null;
   image: string | null;
   round?: boolean;
+  /** Hangs in the air (balloons): a faint shadow on the wall behind, none on the counter. */
+  floating?: boolean;
   sizes: string;
 }) {
   if (cutout) {
@@ -35,7 +38,10 @@ export function PieceVisual({
         fill
         sizes={sizes}
         draggable={false}
-        className="select-none object-contain object-bottom drop-shadow-[0_6px_5px_rgba(0,0,0,0.3)]"
+        className={cn(
+          "select-none object-contain object-bottom",
+          floating ? "drop-shadow-[0_10px_12px_rgba(0,0,0,0.12)]" : "drop-shadow-[0_3px_3px_rgba(0,0,0,0.22)]",
+        )}
         unoptimized={!isOptimizable(cutout)}
       />
     );

@@ -81,6 +81,13 @@ export function CartItemRow({ item }: { item: CartItemRead }) {
           {item.product_name}
         </Link>
         {item.variant_name && <span className="text-xs text-muted-foreground">{item.variant_name}</span>}
+        {item.bucket_contents && item.bucket_contents.length > 0 && (
+          <ul aria-label={`In your ${item.product_name}`} className="text-xs text-muted-foreground">
+            {item.bucket_contents.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
         <span className="text-sm font-semibold tabular-nums text-foreground">
           <Price pkr={item.line_total_pkr} />
         </span>

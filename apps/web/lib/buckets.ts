@@ -115,7 +115,7 @@ export type Piece = z.infer<typeof pieceSchema>;
 export type Bucket = z.infer<typeof bucketSchema>;
 
 export type BucketEdit =
-  | { op: "add"; component_id: string; qty?: number; x?: number; y?: number; slot_id?: string }
+  | { op: "add"; component_id: string; qty?: number; x?: number; y?: number; slot_id?: string; replace?: boolean }
   | { op: "move"; key: string; x?: number; y?: number; rotation?: number; z?: number; slot_id?: string }
   | { op: "set_qty"; key: string; qty: number }
   | { op: "remove"; key: string }
@@ -158,6 +158,13 @@ export const bucketsApi = {
 
   get: (id: string, shareToken: string) =>
     apiFetch<unknown>(`/buckets/${id}?t=${encodeURIComponent(shareToken)}`).then((b) => bucketSchema.parse(b)),
+
+  /** One edit over REST: what the builder falls back to while its live connection is down. */
+  edit: (id: string, shareToken: string, edit: BucketEdit) =>
+    apiFetch<unknown>(`/buckets/${id}/edits?t=${encodeURIComponent(shareToken)}`, {
+      method: "POST",
+      body: { edit },
+    }).then((b) => bucketSchema.parse(b)),
 
   addToCart: (id: string, shareToken: string, token?: string | null) =>
     apiFetch<CartRead>(`/buckets/${id}/cart?t=${encodeURIComponent(shareToken)}`, {
@@ -231,6 +238,78 @@ export function remainingFor(bucket: Bucket, component: BuilderComponent): numbe
   if (slots.length === 0) return Math.max(0, byCount);
   const room = freeSlots(slots, bucket.pieces).filter((s) => fits(component, s)).length;
   return Math.max(0, Math.min(byCount, room));
+}
+
+/**
+ * What tapping an item in the picker would do:
+ * - `add`: there is room for it;
+ * - `swap`: its place is taken, and it takes over from what is there;
+ * - `full`: nothing more of it can go in.
+ */
+export type PickAction = "add" | "swap" | "full";
+export function pickAction(bucket: Bucket, component: BuilderComponent): PickAction {
+  if (remainingFor(bucket, component) > 0) return "add";
+  const { slots } = bucket.builder;
+  if (slots.length === 0) return "full";
+  const ofThis = bucket.pieces.filter((p) => p.component_id === component.product_id).length;
+  if (ofThis >= component.max_qty) return "full";
+  // A swap keeps the count the same, so only the places matter: one that fits and
+  // holds something the buyer chose (what comes with the deal stays).
+  if (freeSlots(slots, bucket.pieces).some((s) => fits(component, s))) return "full";
+  const bySlot = new Map(bucket.pieces.map((p) => [p.slot_id, p]));
+  return slots.some((s) => fits(component, s) && bySlot.get(s.id)?.locked === false) ? "swap" : "full";
+}
+
+/** Tabs in the order a gift is usually put together; anything else follows in the builder's own order. */
+const ROLE_ORDER = ["flowers", "stem", "filler", "cake", "balloons", "toy", "treat", "item", "wrap", "ribbon"];
+export const ROLE_LABELS: Record<string, string> = {
+  stem: "Flowers",
+  filler: "Fillers",
+  wrap: "Wrapping",
+  ribbon: "Ribbon",
+  item: "Gifts",
+  flowers: "Flowers",
+  cake: "Cakes",
+  balloons: "Balloons",
+  toy: "Soft toys",
+  treat: "Treats",
+};
+export const roleLabel = (role: string): string => ROLE_LABELS[role] ?? role;
+export function rolesOf(components: BuilderComponent[]): string[] {
+  const rank = (r: string) => (ROLE_ORDER.includes(r) ? ROLE_ORDER.indexOf(r) : ROLE_ORDER.length);
+  return [...new Set(components.map((c) => c.role))].sort((a, b) => rank(a) - rank(b));
+}
+
+// ── The draft this browser was working on ────────────────────────────────────
+
+type Draft = { id: string; token: string };
+const draftKey = (slug: string) => `builder-draft:${slug}`;
+
+/** Remember the unfinished bucket, so coming back to the builder carries on instead of starting again. */
+export function rememberDraft(slug: string, draft: Draft): void {
+  try {
+    window.localStorage.setItem(draftKey(slug), JSON.stringify(draft));
+  } catch {
+    // Private mode or a full disk: the builder still works, it just won't be resumed.
+  }
+}
+
+export function recallDraft(slug: string): Draft | null {
+  try {
+    const raw = window.localStorage.getItem(draftKey(slug));
+    const parsed = raw ? (JSON.parse(raw) as Partial<Draft>) : null;
+    return parsed && typeof parsed.id === "string" && typeof parsed.token === "string" ? { id: parsed.id, token: parsed.token } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function forgetDraft(slug: string): void {
+  try {
+    window.localStorage.removeItem(draftKey(slug));
+  } catch {
+    // Nothing to forget.
+  }
 }
 
 export const clamp01 = (n: number) => Math.min(1, Math.max(0, n));

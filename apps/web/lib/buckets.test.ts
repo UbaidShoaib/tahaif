@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  bucketSchema, bucketShareUrl, bucketSocketUrl, fits, freeSlots, groupPieces, remainingFor, serverMessageSchema,
-  visiblePieces, type BucketEdit,
+  bucketSchema, bucketShareUrl, bucketSocketUrl, fits, forgetDraft, freeSlots, groupPieces, pickAction, recallDraft,
+  rememberDraft, remainingFor, rolesOf, serverMessageSchema, visiblePieces, type BucketEdit,
 } from "@/lib/buckets";
 import { bucket, choc, dealBucket, dealSlots, piece, rose, teddy, wrap } from "@/test/bucket-fixtures";
 
@@ -69,6 +69,40 @@ describe("slots", () => {
   it("groups pieces per product, keeping included ones apart", () => {
     const groups = groupPieces(dealBucket([chocolate("c1", "s2"), chocolate("c2", "s3")]).pieces);
     expect(groups.map((g) => [g.name, g.locked, g.pieces.length])).toEqual([["Teddy", true, 1], ["Chocolate", false, 2]]);
+  });
+
+  it("offers a swap when an item's place is taken, but never against what comes with the deal", () => {
+    // Free small places: a chocolate is simply added. The large place holds the included teddy.
+    expect(pickAction(dealBucket(), choc)).toBe("add");
+    expect(pickAction(dealBucket(), teddy)).toBe("full");
+    // Both small places taken by the buyer's own picks: another chocolate swaps one out…
+    const full = dealBucket([chocolate("c1", "s2"), chocolate("c2", "s3")]);
+    expect(pickAction(full, choc)).toBe("swap");
+    // …unless that would go over its own limit.
+    expect(pickAction(full, { ...choc, max_qty: 2 })).toBe("full");
+    // Without places there is nothing to swap with: full is full.
+    expect(pickAction(bucket({ pieces: [piece({ qty: 3 })] }), rose)).toBe("full");
+  });
+
+  it("orders the tabs the way a gift is put together", () => {
+    const of = (role: string) => ({ ...choc, role });
+    expect(rolesOf([of("treat"), of("balloons"), of("mystery"), of("cake"), of("flowers"), of("cake")])).toEqual([
+      "flowers", "cake", "balloons", "treat", "mystery",
+    ]);
+  });
+
+  it("remembers the unfinished bucket per builder, and shrugs off a broken note", () => {
+    expect(recallDraft("byo")).toBeNull();
+    rememberDraft("byo", { id: "b1", token: "t".repeat(32) });
+    expect(recallDraft("byo")).toEqual({ id: "b1", token: "t".repeat(32) });
+    expect(recallDraft("other")).toBeNull();
+    forgetDraft("byo");
+    expect(recallDraft("byo")).toBeNull();
+    window.localStorage.setItem("builder-draft:byo", "{not json");
+    expect(recallDraft("byo")).toBeNull();
+    window.localStorage.setItem("builder-draft:byo", JSON.stringify({ id: 7 }));
+    expect(recallDraft("byo")).toBeNull();
+    forgetDraft("byo");
   });
 
   it("still reads a bucket from a server that doesn't send slot fields", () => {
