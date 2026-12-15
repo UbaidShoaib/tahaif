@@ -67,8 +67,18 @@ async def get_bucket(bucket_id: uuid.UUID, t: ShareToken, db: DB) -> BucketRead:
 
 @router.post("/buckets/{bucket_id}/edits", response_model=BucketRead)
 async def edit_bucket(bucket_id: uuid.UUID, body: BucketOpRequest, t: ShareToken, db: DB) -> BucketRead:
-    """Apply one edit. 409 when it breaks a limit or targets a piece someone else removed."""
-    return await bucket_service.apply_edit(db, bucket_id, t, body.edit)
+    """Apply one edit. 409 when it breaks a limit or targets a piece someone else removed.
+
+    The builder uses this when its live connection is down, so the edit is also sent
+    to everyone who does have the bucket open.
+    """
+    bucket = await bucket_service.apply_edit(db, bucket_id, t, body.edit)
+    await db.commit()
+    with contextlib.suppress(Exception):  # the edit is saved; a missed broadcast heals on the next one
+        await realtime.publish(
+            str(bucket_id), {"type": "bucket", "by": "", "client_op_id": "", "bucket": bucket.model_dump(mode="json")}
+        )
+    return bucket
 
 
 @router.post("/buckets/{bucket_id}/cart", response_model=CartRead, status_code=status.HTTP_201_CREATED)

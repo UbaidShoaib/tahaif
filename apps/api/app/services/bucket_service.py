@@ -94,14 +94,35 @@ class _Builder:
             slot = self.slots.get(wanted)
             if slot is None:
                 raise _conflict("That place isn't part of this bucket any more")
-            if str(slot.id) in taken:
-                raise _conflict(f"{slot.label} is already taken")
             if not fits(component, slot):
                 raise _conflict(f"{component.component.name} doesn't fit in {slot.label}")
+            if str(slot.id) in taken:
+                raise _conflict(f"{slot.label} is already taken")
             return slot
         free = [sl for sl in self.slots.values() if str(sl.id) not in taken and fits(component, sl)]
         # Smallest slot first, so a small item doesn't use up the room for a large one.
         return min(free, key=lambda sl: (SIZE_RANK.get(sl.size, 2), sl.sort_order, sl.label), default=None)
+
+    def make_room(
+        self, state: list[dict[str, Any]], component: BuilderComponent, wanted: uuid.UUID | None = None
+    ) -> list[dict[str, Any]]:
+        """``state`` with a place cleared for ``component``, for a swap.
+
+        With ``wanted`` it is that place; otherwise nothing changes while a free place
+        fits, and when none does, the snuggest taken one gives way. Items that come
+        with the deal are never moved out.
+        """
+        by_slot = {p.get("slot_id"): p for p in state}
+        if wanted is not None:
+            slot = self.slots.get(wanted)
+            candidates = [slot] if slot is not None and fits(component, slot) else []
+        elif any(str(sl.id) not in by_slot and fits(component, sl) for sl in self.slots.values()):
+            return state
+        else:
+            candidates = [sl for sl in self.slots.values() if fits(component, sl)]
+        swappable = [sl for sl in candidates if (p := by_slot.get(str(sl.id))) is not None and not p.get("locked")]
+        out = min(swappable, key=lambda sl: (SIZE_RANK.get(sl.size, 2), sl.sort_order, sl.label), default=None)
+        return state if out is None else [p for p in state if p.get("slot_id") != str(out.id)]
 
     def presets(self) -> list[dict[str, Any]]:
         """The pieces a new bucket starts with."""
@@ -348,6 +369,8 @@ def _apply_slotted(builder: _Builder, state: list[dict[str, Any]], edit: BucketO
         c = builder.usable(edit.component_id)
         if not c:
             raise _conflict("That item can't go in this bucket")
+        if edit.replace:
+            state = builder.make_room(state, c, edit.slot_id)
         for i in range(edit.qty):
             slot = builder.free_slot(state, c, edit.slot_id if i == 0 else None)
             if slot is None:

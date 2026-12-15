@@ -20,6 +20,12 @@
             "title": "Qty",
             "type": "integer"
           },
+          "replace": {
+            "default": false,
+            "description": "In a builder with slots: when the place is taken (or none that fits is free), swap out the item sitting there instead of refusing. An item included in the deal is never swapped out.",
+            "title": "Replace",
+            "type": "boolean"
+          },
           "slot_id": {
             "anyOf": [
               {
@@ -4515,6 +4521,20 @@
       },
       "CartItemRead": {
         "properties": {
+          "bucket_contents": {
+            "description": "What is inside a build-your-own line, one entry per item; empty for an ordinary product",
+            "examples": [
+              [
+                "1 \u00d7 Pink Lily Bouquet",
+                "2 \u00d7 Heart Balloons"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Bucket Contents",
+            "type": "array"
+          },
           "delivery_date": {
             "anyOf": [
               {
@@ -5030,8 +5050,7 @@
             "title": "Notes"
           },
           "payment_method": {
-            "$ref": "#/components/schemas/PaymentMethod",
-            "default": "cod"
+            "$ref": "#/components/schemas/PaymentMethod"
           },
           "recipient_name": {
             "maxLength": 255,
@@ -13517,7 +13536,7 @@
     },
     "/api/v1/buckets/{bucket_id}/edits": {
       "post": {
-        "description": "Apply one edit. 409 when it breaks a limit or targets a piece someone else removed.",
+        "description": "Apply one edit. 409 when it breaks a limit or targets a piece someone else removed.\n\nThe builder uses this when its live connection is down, so the edit is also sent\nto everyone who does have the bucket open.",
         "operationId": "edit_bucket_api_v1_buckets__bucket_id__edits_post",
         "parameters": [
           {
@@ -14242,7 +14261,7 @@
     },
     "/api/v1/checkout/quote": {
       "post": {
-        "description": "Preview totals, including coupon and loyalty discounts and the charge currency.\n\nCOD and bank transfer are always charged in PKR. An invalid coupon returns\n400 with the same message checkout would give. Guests can't use loyalty points.",
+        "description": "Preview totals, including coupon and loyalty discounts and the charge currency.\n\nBank transfer (and cash on delivery, where offered) is always charged in PKR. An invalid coupon returns\n400 with the same message checkout would give. Guests can't use loyalty points.",
         "operationId": "checkout_quote_api_v1_checkout_quote_post",
         "parameters": [
           {
@@ -14287,8 +14306,15 @@
             "name": "payment_method",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/PaymentMethod",
-              "default": "cod"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PaymentMethod"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Payment Method"
             }
           },
           {

@@ -39,6 +39,11 @@ class CartItemRead(BaseModel):
     greeting_message: str | None
     recipient_name: str | None
     recipient_phone: str | None
+    bucket_contents: list[str] = Field(
+        default_factory=list,
+        description="What is inside a build-your-own line, one entry per item; empty for an ordinary product",
+        examples=[["1 × Pink Lily Bouquet", "2 × Heart Balloons"]],
+    )
 
 
 class CartRead(BaseModel):

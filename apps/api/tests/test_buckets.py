@@ -153,6 +153,8 @@ async def test_add_to_cart_prices_line_and_locks_bucket(client: AsyncClient, db:
     [line] = cart["items"]
     assert line["product_id"] == str(base.id)
     assert line["line_total_pkr"] == 50000 + 2 * 25000 + 35000
+    # The buyer sees what the line holds, not just the builder's name.
+    assert sorted(line["bucket_contents"]) == ["1 × Lily", "2 × Rose"]
 
     # Locked once it's in a cart.
     resp = await _edit(client, bucket_id, token, {"op": "clear"})
@@ -300,6 +302,41 @@ async def test_items_go_in_places_that_fit_until_the_bucket_is_full(client: Asyn
     # Quantities don't exist here: one item, one place.
     key = _by_name(body, "Chocolate")[0]["key"]
     assert (await _edit(client, bucket_id, token, {"op": "set_qty", "key": key, "qty": 2})).status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_swapping_takes_the_place_of_what_is_there(client: AsyncClient, db: AsyncSession) -> None:
+    base, items, slots = await _make_deal(db)
+    bucket_id, token = await _start(client, base)
+    choc = {"op": "add", "component_id": str(items["choc"].id)}
+
+    # While a place that fits is free, a swap is a plain add: nothing is pushed out.
+    body = (await _edit(client, bucket_id, token, {**choc, "replace": True})).json()
+    assert sorted(p["name"] for p in body["pieces"]) == ["Candle", "Chocolate", "Teddy"]
+    body = (await _edit(client, bucket_id, token, choc)).json()
+    assert body["slots_free"] == 0
+
+    # Full: the snuggest place that fits gives way, here the first small one.
+    first = next(p["key"] for p in body["pieces"] if p["slot_id"] == str(slots["small_a"]))
+    body = (await _edit(client, bucket_id, token, {**choc, "replace": True})).json()
+    assert len(_by_name(body, "Chocolate")) == 2 and body["slots_free"] == 0
+    assert first not in {p["key"] for p in body["pieces"]}
+
+    # A named place: the candle makes way for a chocolate, and the total follows.
+    body = (await _edit(client, bucket_id, token, {**choc, "slot_id": str(slots["medium"]), "replace": True})).json()
+    assert _by_name(body, "Candle") == [] and len(_by_name(body, "Chocolate")) == 3
+    assert body["total_pkr"] == 80000 + 3 * 20000
+
+    # What comes with the deal is never pushed out, and a swap still has to fit.
+    resp = await _edit(client, bucket_id, token, {**choc, "slot_id": str(slots["large"]), "replace": True})
+    assert resp.status_code == 409 and "taken" in resp.json()["detail"]
+    resp = await _edit(
+        client, bucket_id, token,
+        {"op": "add", "component_id": str(items["candle"].id), "slot_id": str(slots["small_a"]), "replace": True},
+    )
+    assert resp.status_code == 409 and "doesn't fit" in resp.json()["detail"]
+    after = (await client.get(f"/api/v1/buckets/{bucket_id}?t={token}")).json()
+    assert len(after["pieces"]) == 4
 
 
 @pytest.mark.asyncio

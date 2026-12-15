@@ -126,6 +126,11 @@ class AddOp(BaseModel):
     slot_id: uuid.UUID | None = Field(
         default=None, description="Where to put it in a builder with slots; omitted = the first free place that fits"
     )
+    replace: bool = Field(
+        default=False,
+        description="In a builder with slots: when the place is taken (or none that fits is free), swap out "
+        "the item sitting there instead of refusing. An item included in the deal is never swapped out.",
+    )
 
 
 class MoveOp(BaseModel):

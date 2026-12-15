@@ -96,6 +96,7 @@ def _item_to_read(item: CartItem) -> CartItemRead:
         greeting_message=item.greeting_message,
         recipient_name=item.recipient_name,
         recipient_phone=item.recipient_phone,
+        bucket_contents=bucket_contents(item.customization),
     )
 
 
