@@ -14,6 +14,8 @@ pre-production-cutover).
   placed with it are unaffected.
 
 ### Added
+- **33 more Bouquet Bar bouquets** (migration 0031). Bouquets, rose boxes and teddy bouquets from the shop's second
+  set of photos, with generic names and descriptions and prices from Rs 2,000 to Rs 13,000.
 - **Cakes from Layers, Pie in the Sky and Delizia** (migration 0030). 95 cakes listed under each bakery's own name
   at the bakery's price + Rs 200, with a photo each, in the cities the bakery serves. Every description says we
   deliver independently of the bakery.
