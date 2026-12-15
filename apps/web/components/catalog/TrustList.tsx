@@ -1,11 +1,11 @@
-import { Banknote, CalendarCheck, Leaf, MapPinned, MessageSquareHeart } from "lucide-react";
+import { CalendarCheck, Landmark, Leaf, MapPinned, MessageSquareHeart } from "lucide-react";
 
 // Only claims the service actually makes today. Add refund/replacement promises
 // here once the Refund Policy page publishes them (it currently says "Coming soon").
 const ITEMS = [
   { icon: Leaf, text: "Freshness promise on cakes and flowers" },
   { icon: MessageSquareHeart, text: "Your message printed on a card with the gift" },
-  { icon: Banknote, text: "Cash on delivery or bank transfer" },
+  { icon: Landmark, text: "Pay by bank transfer" },
   { icon: MapPinned, text: "Track the delivery online" },
 ];
 

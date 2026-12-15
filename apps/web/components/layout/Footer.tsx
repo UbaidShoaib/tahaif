@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { Banknote, Lock, MapPinned } from "lucide-react";
+import { Landmark, Lock, MapPinned } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { NAV_LINKS } from "@/components/layout/nav-links";
 import { SupportWhatsApp } from "@/components/support/SupportWhatsApp";
@@ -83,7 +83,7 @@ export async function Footer() {
               <Lock aria-hidden className="h-4 w-4" /> {t("footer.secureCheckout")}
             </li>
             <li className="flex items-center gap-1.5">
-              <Banknote aria-hidden className="h-4 w-4" /> {t("footer.cod")}
+              <Landmark aria-hidden className="h-4 w-4" /> {t("footer.bankTransfer")}
             </li>
             <li className="flex items-center gap-1.5">
               <MapPinned aria-hidden className="h-4 w-4" /> {t("footer.tracking")}

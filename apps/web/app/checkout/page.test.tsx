@@ -105,7 +105,7 @@ describe("CheckoutPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Apply" }));
 
     await waitFor(() => expect(cartApi.quote).toHaveBeenLastCalledWith(
-      "city-lhr", "tok", { couponCode: "EID10", useLoyaltyPoints: false, paymentMethod: "cod" },
+      "city-lhr", "tok", { couponCode: "EID10", useLoyaltyPoints: false, paymentMethod: "bank_transfer" },
     ));
     expect(await screen.findByText("Coupon EID10")).toBeInTheDocument();
     expect(ns(screen.getByText(/−Rs 280/).textContent)).toBe("−Rs 280");
@@ -133,7 +133,7 @@ describe("CheckoutPage", () => {
     await userEvent.click(await screen.findByLabelText(/Use my 120 loyalty points/));
 
     await waitFor(() => expect(cartApi.quote).toHaveBeenLastCalledWith(
-      "city-lhr", "tok", { couponCode: null, useLoyaltyPoints: true, paymentMethod: "cod" },
+      "city-lhr", "tok", { couponCode: null, useLoyaltyPoints: true, paymentMethod: "bank_transfer" },
     ));
   });
 
@@ -179,16 +179,16 @@ describe("CheckoutPage", () => {
     expect(screen.getByLabelText(/^Delivery city/)).toHaveValue("city-lhr");
   });
 
-  it("notes that cash on delivery is paid in rupees when browsing in another currency", async () => {
+  it("notes that bank transfers are paid in rupees when browsing in another currency", async () => {
     useCurrencyStore.setState({ currency: "GBP" });
     render(<CheckoutPage />);
     await pickLahore();
-    expect(await screen.findByText(/Cash on delivery is paid in/)).toBeInTheDocument();
+    expect(await screen.findByText(/Bank transfers are paid in/)).toBeInTheDocument();
     expect(screen.getByText(/≈ £8.54/)).toBeInTheDocument(); // 305 000 paisa × 0.0028
   });
 
   it("sends the applied coupon and loyalty choice when placing the order", async () => {
-    vi.mocked(cartApi.place).mockResolvedValue({ id: "o1", public_token: "t1", total_pkr: 1, payment_method: "cod", items: [] } as never);
+    vi.mocked(cartApi.place).mockResolvedValue({ id: "o1", public_token: "t1", total_pkr: 1, payment_method: "bank_transfer", items: [] } as never);
     render(<CheckoutPage />);
     await pickLahore();
     await userEvent.type(screen.getByLabelText("Coupon code"), "eid10");
@@ -206,7 +206,7 @@ describe("CheckoutPage", () => {
   });
 
   it("sends the sender name and surprise choice for the recipient messages", async () => {
-    vi.mocked(cartApi.place).mockResolvedValue({ id: "o1", public_token: "t1", total_pkr: 1, payment_method: "cod", items: [] } as never);
+    vi.mocked(cartApi.place).mockResolvedValue({ id: "o1", public_token: "t1", total_pkr: 1, payment_method: "bank_transfer", items: [] } as never);
     render(<CheckoutPage />);
     await pickLahore();
     await fillRecipient();
@@ -243,14 +243,14 @@ describe("CheckoutPage", () => {
     await waitFor(() => expect(name).not.toHaveAttribute("aria-invalid"));
   });
 
-  it("chooses the payment method with radio cards and requotes", async () => {
+  it("offers bank transfer only, with no cash on delivery", async () => {
     render(<CheckoutPage />);
     await pickLahore();
     await fillRecipient();
     await toPayment();
-    expect(screen.getByRole("radio", { name: /Cash on Delivery/ })).toBeChecked();
-    await userEvent.click(screen.getByRole("radio", { name: /Bank Transfer/ }));
     expect(screen.getByText("Bank transfer details")).toBeInTheDocument();
+    expect(screen.queryByText(/Cash on Delivery/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     await waitFor(() => expect(cartApi.quote).toHaveBeenLastCalledWith(
       "city-lhr", "tok", { couponCode: null, useLoyaltyPoints: false, paymentMethod: "bank_transfer" },
     ));
@@ -259,7 +259,7 @@ describe("CheckoutPage", () => {
   it("reuses the Idempotency-Key when retrying the same order after a failure", async () => {
     vi.mocked(cartApi.place)
       .mockRejectedValueOnce(new Error("Network timeout"))
-      .mockResolvedValueOnce({ id: "o1", public_token: "t1", total_pkr: 1, payment_method: "cod", items: [] } as never);
+      .mockResolvedValueOnce({ id: "o1", public_token: "t1", total_pkr: 1, payment_method: "bank_transfer", items: [] } as never);
     render(<CheckoutPage />);
     await pickLahore();
     await fillRecipient();
@@ -314,7 +314,7 @@ describe("CheckoutPage", () => {
   });
 
   it("keeps the checkout on screen, not an empty cart, while the success page opens", async () => {
-    vi.mocked(cartApi.place).mockResolvedValue({ id: "o1", public_token: "t1", total_pkr: 1, payment_method: "cod", items: [] } as never);
+    vi.mocked(cartApi.place).mockResolvedValue({ id: "o1", public_token: "t1", total_pkr: 1, payment_method: "bank_transfer", items: [] } as never);
     // The refresh after placing finds the cart empty.
     const emptied = vi.fn(() => {
       if (vi.mocked(cartApi.place).mock.calls.length > 0) {

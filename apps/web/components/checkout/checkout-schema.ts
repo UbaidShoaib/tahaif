@@ -26,7 +26,8 @@ export const checkoutSchema = z
       .trim()
       .max(30, "Phone number must be 30 characters or fewer")
       .optional(),
-    payment_method: z.enum(["cod", "bank_transfer"]),
+    /** The only method offered; cash on delivery was withdrawn. */
+    payment_method: z.literal("bank_transfer"),
     delivery_city_id: z.string().min(1, "Choose the city we're delivering to"),
     delivery_date: z
       .string()

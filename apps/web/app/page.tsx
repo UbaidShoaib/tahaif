@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import Image from "next/image";
 import {
-  Banknote,
+  Landmark,
   Cake,
   CalendarCheck,
   Candy,
@@ -50,14 +50,14 @@ const FALLBACK_OCCASIONS: { name: string; slug: string; banner_url: string | nul
 const STEPS = [
   { title: "Choose a gift and city", desc: "Prices, delivery fee and the earliest day update for the city you're sending to." },
   { title: "Add your card message", desc: "Write a personal note; it's printed on a card and delivered with the gift." },
-  { title: "We deliver, you track", desc: "Pay by cash on delivery or bank transfer, then follow the delivery online." },
+  { title: "We deliver, you track", desc: "Pay by bank transfer, then follow the delivery online." },
 ];
 
 // Only promises the service already makes (see docs/questions.md Q17 before adding refund claims).
 const TRUST: { icon: LucideIcon; title: string; desc: string }[] = [
   { icon: Leaf, title: "Freshness promise", desc: "On every cake and bouquet" },
   { icon: MessageSquareHeart, title: "Personal card message", desc: "Printed and delivered with your gift" },
-  { icon: Banknote, title: "Cash on delivery", desc: "Or pay by bank transfer" },
+  { icon: Landmark, title: "Pay by bank transfer", desc: "Upload your receipt after ordering" },
   { icon: MapPinned, title: "Track every order", desc: "Follow it from bakery to doorstep" },
 ];
 
@@ -114,7 +114,7 @@ export default async function HomePage() {
             </h1>
             <Zari />
             <HeroFinder occasions={occasions.map(({ slug, name }) => ({ slug, name }))} />
-            <p className="text-sm text-muted-foreground">Cash on delivery · No account needed · Card message included</p>
+            <p className="text-sm text-muted-foreground">No account needed · Card message included</p>
           </div>
         </div>
       </section>

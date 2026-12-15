@@ -10,7 +10,7 @@ import { useCartStore } from "@/stores/cart.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCurrencyStore } from "@/stores/currency.store";
 import { useDeliveryStore } from "@/stores/delivery.store";
-import { cartApi, type CheckoutQuote, type PaymentMethod } from "@/lib/cart";
+import { cartApi, type CheckoutQuote } from "@/lib/cart";
 import { ApiError } from "@/lib/api";
 import { accountApi, type AddressRead } from "@/lib/account";
 import { loyaltyApi } from "@/lib/loyalty";
@@ -107,7 +107,7 @@ export default function CheckoutPage() {
       is_guest: !useAuthStore.getState().user,
       contact_email: "",
       contact_phone: "",
-      payment_method: "cod",
+      payment_method: "bank_transfer",
       delivery_city_id: useDeliveryStore.getState().cityId ?? "",
       delivery_date: today,
       recipient_name: "",
@@ -538,10 +538,7 @@ export default function CheckoutPage() {
                 </div>
               </section>
 
-              <PaymentMethodSection
-                value={paymentMethod}
-                onChange={(m: PaymentMethod) => setValue("payment_method", m, { shouldDirty: true })}
-              />
+              <PaymentMethodSection />
             </>
           )}
         </div>
@@ -562,7 +559,6 @@ export default function CheckoutPage() {
             useLoyalty={useLoyalty}
             onUseLoyaltyChange={setUseLoyalty}
             displayCurrency={displayCurrency}
-            paymentMethod={paymentMethod}
             placeError={placeError}
             isPlacing={isPlacing}
             submitLabel={step === "pay" ? undefined : steps[stepIdx + 1] === "you" ? "Continue to your details" : "Continue to payment"}

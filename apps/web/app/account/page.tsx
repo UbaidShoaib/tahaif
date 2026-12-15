@@ -164,7 +164,7 @@ export default function AccountPage() {
             {currencyOptions.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           <p className="text-xs text-muted-foreground">
-            Prices are shown in this currency. Cash on delivery and bank transfers are always paid in rupees.
+            Prices are shown in this currency. Bank transfers are always paid in rupees.
           </p>
         </div>
         <div className="space-y-1.5">

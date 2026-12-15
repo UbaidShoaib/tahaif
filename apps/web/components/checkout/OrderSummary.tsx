@@ -8,7 +8,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Price } from "@/components/money/Price";
 import { CouponField } from "@/components/checkout/CouponField";
 import { formatMoney } from "@/lib/money";
-import type { CartRead, CheckoutQuote, PaymentMethod } from "@/lib/cart";
+import type { CartRead, CheckoutQuote } from "@/lib/cart";
 
 export type SummaryTotals = Pick<
   CheckoutQuote,
@@ -63,7 +63,6 @@ type Props = {
   useLoyalty: boolean;
   onUseLoyaltyChange: (use: boolean) => void;
   displayCurrency: string;
-  paymentMethod: PaymentMethod;
   placeError: string | null;
   isPlacing: boolean;
   /** Button text before the last checkout step, e.g. "Continue to pay". Unset: Place Order. */
@@ -85,7 +84,6 @@ export function OrderSummary({
   useLoyalty,
   onUseLoyaltyChange,
   displayCurrency,
-  paymentMethod,
   placeError,
   isPlacing,
   submitLabel,
@@ -169,7 +167,7 @@ export function OrderSummary({
         </p>
       ) : displayCurrency !== "PKR" ? (
         <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-          {paymentMethod === "cod" ? "Cash on delivery is" : "Bank transfers are"} paid in rupees. That&apos;s{" "}
+          Bank transfers are paid in rupees. That&apos;s{" "}
           <Price pkr={totals.total_pkr} /> in {displayCurrency}.
         </p>
       ) : null}

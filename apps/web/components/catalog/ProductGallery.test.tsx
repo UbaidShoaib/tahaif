@@ -50,7 +50,7 @@ describe("TrustList", () => {
   it("lists the service promises as text", () => {
     render(<TrustList />);
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
-    expect(screen.getByText(/Cash on delivery or bank transfer/)).toBeInTheDocument();
+    expect(screen.getByText(/Pay by bank transfer/)).toBeInTheDocument();
     expect(screen.queryByText(/arrived on the chosen day/)).not.toBeInTheDocument();
   });
 

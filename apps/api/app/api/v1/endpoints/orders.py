@@ -39,12 +39,12 @@ async def checkout_quote(
     db: DB,
     coupon_code: Annotated[str | None, Query(max_length=50)] = None,
     use_loyalty_points: bool = False,
-    payment_method: PaymentMethod = PaymentMethod.cod,
+    payment_method: PaymentMethod | None = None,
     x_cart_token: CartToken = None,
 ) -> CheckoutQuote:
     """Preview totals, including coupon and loyalty discounts and the charge currency.
 
-    COD and bank transfer are always charged in PKR. An invalid coupon returns
+    Bank transfer (and cash on delivery, where offered) is always charged in PKR. An invalid coupon returns
     400 with the same message checkout would give. Guests can't use loyalty points.
     """
     return await checkout_service.quote(

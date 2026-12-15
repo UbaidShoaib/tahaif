@@ -72,7 +72,7 @@
     "refund": "Refund Policy",
     "rights": "© {year} {brand}. All rights reserved.",
     "secureCheckout": "Secure checkout",
-    "cod": "Cash on delivery",
+    "bankTransfer": "Pay by bank transfer",
     "tracking": "Online order tracking",
     "cities": "Delivery cities"
   }

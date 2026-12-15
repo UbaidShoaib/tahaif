@@ -5,13 +5,15 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
+from app.core.payments import default_method
 from app.core.phone import OptionalTypedPhone, TypedPhone
 from app.models.order import FulfillmentStatus, OrderSource, OrderStatus, PaymentMethod
 from app.schemas.bucket import BucketLayout
 
 
 class CheckoutPlace(BaseModel):
-    payment_method: PaymentMethod = PaymentMethod.cod
+    # Bank transfer unless cash on delivery is switched on (COD_ENABLED).
+    payment_method: PaymentMethod = Field(default_factory=default_method)
     delivery_city_id: uuid.UUID
     delivery_date: date
     recipient_name: str = Field(min_length=2, max_length=255)

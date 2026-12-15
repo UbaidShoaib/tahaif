@@ -9,6 +9,7 @@ from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import payments
 from app.core.config import get_settings
 from app.integrations.s3_client import upload_proof
 from app.models.bucket import BucketStatus, CustomBucket
@@ -241,10 +242,12 @@ async def quote(
     city_id: uuid.UUID,
     coupon_code: str | None = None,
     use_loyalty_points: bool = False,
-    payment_method: PaymentMethod = PaymentMethod.cod,
+    payment_method: PaymentMethod | None = None,
     guest_token: str | None = None,
 ) -> CheckoutQuote:
     """Totals preview for a signed-in buyer or a guest (ADR 0004)."""
+    payment_method = payment_method or payments.default_method()
+    payments.ensure_offered(payment_method)
     cart, _ = await cart_service.resolve_cart(
         db, CartOwner(user_id=user.id if user else None, guest_token=guest_token), create=False
     )
@@ -317,6 +320,8 @@ async def place_order(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Please verify your email before placing an order",
         )
+
+    payments.ensure_offered(body.payment_method)
 
     if user is None and (not body.contact_phone or (require_contact_email and not body.contact_email)):
         raise HTTPException(

@@ -102,7 +102,7 @@ export interface CheckoutQuote {
 export interface QuoteOptions {
   couponCode?: string | null;
   useLoyaltyPoints?: boolean;
-  /** COD and bank transfer are always charged in PKR. */
+  /** Bank transfer is always charged in PKR. */
   paymentMethod?: PaymentMethod;
 }
 

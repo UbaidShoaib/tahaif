@@ -64,18 +64,18 @@ export const cityCopy = {
   hubHeading: (city: string) => `Gift delivery in ${city}`,
   hubDescription: (city: string, count: number) =>
     `Send cakes, flowers, mithai and gifts to ${city}. ${gifts(count)}, delivered to the door ` +
-    `with your card message. Cash on delivery or bank transfer.`,
+    `with your card message. Pay by bank transfer.`,
 
   categoryTitle: (category: string, city: string) => `${category} Delivery in ${city} — Order ${category} Online`,
   categoryHeading: (category: string, city: string) => `${category} delivery in ${city}`,
   categoryDescription: (category: string, city: string, count: number) =>
     `Order ${category.toLowerCase()} online for delivery in ${city}. ${gifts(count)}, ` +
-    `with a printed card message. Cash on delivery or bank transfer.`,
+    `with a printed card message. Pay by bank transfer.`,
 
   nationalTitle: (category: string) => `${category} Delivery Across Pakistan — Order ${category} Online`,
   nationalDescription: (category: string) =>
     `Send ${category.toLowerCase()} to your loved ones in Karachi, Lahore, Islamabad, Gujranwala and across ` +
-    `Pakistan. Choose the city, add a card message, pay cash on delivery.`,
+    `Pakistan. Choose the city, add a card message, pay by bank transfer.`,
 
   vendorTitle: (vendor: string, city?: string) =>
     city ? `${vendor}, ${city} — Order Online for Home Delivery` : vendor,

@@ -7,6 +7,12 @@ pre-production-cutover).
 
 ## [Unreleased]
 
+### Removed
+- **Cash on delivery.** Bank transfer is the only way to pay: checkout explains it instead of offering a choice,
+  the staff order form and the WhatsApp bot no longer offer cash, and the home page, footer, product pages and
+  city pages no longer advertise it. The API refuses it for new orders unless `COD_ENABLED=true`; orders already
+  placed with it are unaffected.
+
 ### Added
 - **Cakes from Layers, Pie in the Sky and Delizia** (migration 0030). 95 cakes listed under each bakery's own name
   at the bakery's price + Rs 200, with a photo each, in the cities the bakery serves. Every description says we

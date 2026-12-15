@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     s3_region: str = "us-east-1"  # MinIO's default; set to the bucket's region on AWS
 
     # Payments
+    # Cash on delivery for new orders. Off: checkout and the WhatsApp bot refuse it, and
+    # the storefront no longer shows it. Orders already placed with it are unaffected.
+    cod_enabled: bool = False
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
 

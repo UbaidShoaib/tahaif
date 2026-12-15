@@ -26,6 +26,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import payments
 from app.core.config import get_settings
 from app.core.db import AsyncSessionLocal
 from app.core.phone import InvalidPhoneError, normalize_phone
@@ -598,7 +599,9 @@ def _ask_gift_from(conv: WhatsAppConversation) -> Reply:
 def _ask_payment(conv: WhatsAppConversation) -> Reply:
     buttons = [("pay:bank_transfer", "Bank transfer")]
     note = ""
-    if conv.data.get("surprise"):
+    if not payments.cod_offered():
+        pass
+    elif conv.data.get("surprise"):
         # The recipient would be asked to pay for their own surprise.
         note = "\n(Cash on delivery isn't possible for a surprise.)"
     else:
@@ -776,7 +779,7 @@ async def _on_gift_from(db: AsyncSession, conv: WhatsAppConversation, msg: Inbou
 async def _on_payment(db: AsyncSession, conv: WhatsAppConversation, msg: Inbound, now: datetime) -> list[Reply]:
     method = _picked(msg, "pay")
     if method not in (PaymentMethod.bank_transfer, PaymentMethod.cod) or (
-        method == PaymentMethod.cod and conv.data.get("surprise")
+        method == PaymentMethod.cod and (conv.data.get("surprise") or not payments.cod_offered())
     ):
         return [_ask_payment(conv)]
     _set(conv, payment=method)

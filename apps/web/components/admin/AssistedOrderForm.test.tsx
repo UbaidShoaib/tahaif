@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AssistedOrderForm } from "@/components/admin/AssistedOrderForm";
 import { ApiError } from "@/lib/api";
@@ -60,14 +60,10 @@ describe("AssistedOrderForm", { timeout: 30_000 }, () => {
     expect(screen.getByRole("button", { name: /Send order summary/ })).toBeInTheDocument();
   });
 
-  it("blocks cash on delivery for a surprise", async () => {
+  it("offers bank transfer only", () => {
     render(<AssistedOrderForm token="tok" />);
-    await fillRequired();
-    await userEvent.click(screen.getByLabelText(/Surprise/));
-    await userEvent.selectOptions(screen.getByLabelText(/^Method/), "cod");
-    await userEvent.click(screen.getByRole("button", { name: "Place order" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/surprise/);
-    expect(socialOrdersApi.create).not.toHaveBeenCalled();
+    const method = screen.getByLabelText(/^Method/);
+    expect(within(method).getAllByRole("option").map((o) => o.textContent)).toEqual(["Bank transfer"]);
   });
 
   it("offers to place a duplicate after the customer confirms", async () => {

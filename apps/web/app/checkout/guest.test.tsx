@@ -76,7 +76,7 @@ describe("CheckoutPage as a guest (ADR 0004)", () => {
   });
 
   it("places the order with the contact details and no account", async () => {
-    vi.mocked(cartApi.place).mockResolvedValue({ id: "o1", public_token: "t1", total_pkr: 1, payment_method: "cod", items: [] } as never);
+    vi.mocked(cartApi.place).mockResolvedValue({ id: "o1", public_token: "t1", total_pkr: 1, payment_method: "bank_transfer", items: [] } as never);
     render(<CheckoutPage />);
     await toYourDetails();
     await userEvent.type(screen.getByLabelText(/^Your email/), "buyer@example.co.uk");

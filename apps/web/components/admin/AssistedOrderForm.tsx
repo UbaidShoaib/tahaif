@@ -51,7 +51,6 @@ export function AssistedOrderForm({ token }: { token: string }) {
   const [landmark, setLandmark] = useState("");
   const [giftFrom, setGiftFrom] = useState("");
   const [surprise, setSurprise] = useState(false);
-  const [payment, setPayment] = useState<"cod" | "bank_transfer">("bank_transfer");
   const [coupon, setCoupon] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -82,10 +81,6 @@ export function AssistedOrderForm({ token }: { token: string }) {
   async function submit(e: React.FormEvent, allowDuplicate = false) {
     e.preventDefault();
     setError(null);
-    if (surprise && payment === "cod") {
-      setError("Cash on delivery isn't possible for a surprise gift; use bank transfer.");
-      return;
-    }
     const items = lines.filter((l) => l.product_id);
     if (items.length === 0) { setError("Add at least one product."); return; }
     const body: AssistedOrderCreate = {
@@ -100,7 +95,7 @@ export function AssistedOrderForm({ token }: { token: string }) {
         qty: l.qty,
         greeting_message: l.greeting_message.trim() || null,
       })),
-      payment_method: payment,
+      payment_method: "bank_transfer",
       delivery_city_id: cityId,
       delivery_date: date,
       recipient_name: recipientName.trim(),
@@ -145,7 +140,7 @@ export function AssistedOrderForm({ token }: { token: string }) {
         <h2 className="text-h3">Order #{ref} placed — {formatPrice(placed.order.total_pkr)}</h2>
         <p className="text-sm text-muted-foreground">
           Next: send the order summary. WhatsApp opens with the message filled in; press send.
-          The customer confirms on the link{payment === "bank_transfer" ? " and uploads their receipt there" : ""}.
+          The customer confirms on the link and uploads their receipt there.
         </p>
         <WhatsAppMessages orderId={placed.order.id} token={token} initial={placed.messages} />
         <Button variant="outline" onClick={reset}>Take another order</Button>
@@ -277,9 +272,8 @@ export function AssistedOrderForm({ token }: { token: string }) {
         <legend className="mb-2 font-semibold">Payment</legend>
         <FormField label="Method" required>
           {(p) => (
-            <Select {...p} value={payment} onChange={(e) => setPayment(e.target.value as "cod" | "bank_transfer")}>
+            <Select {...p} value="bank_transfer" disabled>
               <option value="bank_transfer">Bank transfer</option>
-              <option value="cod">Cash on delivery</option>
             </Select>
           )}
         </FormField>
