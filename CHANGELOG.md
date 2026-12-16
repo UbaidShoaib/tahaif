@@ -19,6 +19,9 @@ pre-production-cutover).
   is new: the picture stays in view while you choose from tabs of photo cards with search and a price sort; picking
   another item swaps it in instead of saying "No space"; tapping an empty place shows what goes there; phones get
   a bar along the bottom with the total and the checkout button. The cart line lists what is inside the deal.
+- **18 Layers cakes in Build Your Own Deal** (ADR 0014 addendum, migration 0033). A builder may now hold another
+  shop's item when it is delivered in the builder's city; the builder's shop collects it, so the deal is still one
+  delivery. The picker shows "by Layers", and the cart, order and packing lines name the bakery.
 - The builder works on a poor connection: it loads without waiting for the live link, keeps working over plain
   requests when that link is blocked, carries on with an unfinished deal when you come back, and says so when a
   link has expired.

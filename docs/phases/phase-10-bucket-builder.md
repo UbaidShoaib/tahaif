@@ -40,6 +40,11 @@ that stays in view, a tabbed picker with search and sort, swap instead of "No sp
 checkout along the bottom on phones, and a draft that is resumed. It loads and edits over REST when the WebSocket
 is unavailable.
 
+**Bakery cakes (2026-12-16, ADR 0014 addendum, migration `0033`).** 18 Layers cakes were added at their catalogue
+prices, with cut-outs from their photos, ahead of the five older cake items: 95 items in all. They belong to
+another shop, which is now allowed when the item is delivered in the builder's city; the builder's shop collects
+them, so the deal is still one delivery. The picker shows "by Layers" and the cart and order lines name the bakery.
+
 | Slice | Where |
 |---|---|
 | Picker, swap, tap a place or an item | `components/builder/ItemPicker.tsx`, `BucketBuilder.tsx`, `pickAction` / `rolesOf` in `lib/buckets.ts`, `AddOp.replace` and `_Builder.make_room` in `bucket_service.py` |
@@ -72,5 +77,6 @@ Setting up a deal: Catalog → product → Build-your-own → set each item's si
 - Automatic cutouts in production: the `cutout` extra isn't in `infra/Dockerfile.api` yet (ADR 0016)
 - Swapping two items by dropping one on the other; slotted bouquets with many stems
 - Real prices for the 37 placeholder-priced deal items
-- Bakery cakes in the deal: they belong to other shops, which the one-shop rule (ADR 0014) keeps out
+- Adding another shop's item from the admin's builder screen: it only lists the builder's own shop's products,
+  so those go in through the API or a migration (ADR 0014 addendum)
 - Builder strings are still English only (no `messages/*.json` keys)

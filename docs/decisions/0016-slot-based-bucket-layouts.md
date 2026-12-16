@@ -130,7 +130,8 @@ With 77 items in the deal, the builder was rebuilt around choosing rather than a
   `builder-draft:<slug>`); opening the builder again carries on with it while it is still a draft, including
   after the line is taken back out of the cart.
 - **Catalogue products as items.** The shop's own bouquets go in at their catalogue price with a cut-out
-  made from the product photo (`apps/web/public/builder/items/<product slug>.webp`, migration 0032). The
-  one-shop rule of ADR 0014 still holds: another shop's products (the bakeries' cakes) are not in the builder.
+  made from the product photo (`apps/web/public/builder/items/<product slug>.webp`, migration 0032).
+  18 Layers cakes followed the same way (migration 0033), once another shop's items were allowed
+  (ADR 0014 addendum of the same date).
 - **The cart line lists what is inside** (`CartItemRead.bucket_contents`).
 

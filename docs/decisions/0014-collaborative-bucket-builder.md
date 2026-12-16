@@ -76,3 +76,25 @@ server-ordered multiplayer and DoorDash-style shared group orders.
   checkout (they are made-to-order florist/hamper stock for now).
 - Caddy proxies WebSockets with no extra config; Cloudflare must have WebSockets
   enabled (on by default).
+
+## Addendum (2026-12-16): items from another shop
+
+Decided by the owner: a builder may hold another shop's products. The first case is the Bouquet Bar
+deal, which now offers 18 Layers cakes (migration 0033).
+
+- **The rule now.** An item comes from the builder's own shop, or from another shop when the item is
+  delivered in a city the builder is delivered in (`BuilderRepository.share_a_city`). Anything else is
+  still refused.
+- **Still one delivery.** The bucket stays one cart line and one order line of the builder's shop. That
+  shop collects the other shop's item and delivers the lot. No second fulfilment leg is made, and the
+  other shop is not notified or paid by the platform: the builder's shop buys the item from it.
+- **The buyer and the packer are told.** `BuilderComponentRead.shop` carries the other shop's name (null
+  for the builder's own items); the picker shows "by Layers" and finds the item by that name. The line's
+  frozen `components` carry `shop` too, so `bucket_contents` reads "1 × Lotus Cake (Layers)" in the cart,
+  the order and the vendor's packing view.
+- **Price.** As for every item: the product's catalogue price when the bucket goes in the cart.
+- **Not done.** The admin's builder screen still lists only the builder's own shop's products to add.
+  Another shop's item is added through the API (`POST /admin/products/{id}/builder/components`) or a
+  data migration. An item whose own shop stops delivering in the city stays in the builder until it is
+  switched off there.
+
