@@ -1,8 +1,9 @@
 """Setting up build-your-own builders from the admin (ADR 0014).
 
 A builder is an ordinary product with ``builder_kind`` set, plus the list of
-products buyers may put in it. Items must come from the builder's own vendor, so
-every bucket is one delivery. Every change is recorded in the audit log.
+products buyers may put in it. Items come from the builder's own vendor, or from
+another shop that delivers in a city the builder does: the builder's shop collects
+those, so every bucket is still one delivery. Every change is recorded in the audit log.
 
 A builder can also have slots (ADR 0016): places in the container that each hold
 one item of a size, optionally pre-filled to make a deal; plus the artwork that
@@ -148,8 +149,9 @@ async def add_component(
         raise _conflict("A builder can't contain itself")
     if item.builder_kind:
         raise _conflict("A builder can't go inside another builder")
-    if item.vendor_id != base.vendor_id:
-        raise _conflict("Items must come from the same shop as the builder, so it's one delivery")
+    if item.vendor_id != base.vendor_id and not await repo.share_a_city(base.id, item.id):
+        # The builder's shop collects another shop's item and delivers the lot itself.
+        raise _conflict("Another shop's item must be delivered in a city this builder is, so it's still one delivery")
     existing = await repo.list_components(base.id)
     if any(c.component_product_id == item.id for c in existing):
         raise _conflict(f"{item.name} is already in this builder")

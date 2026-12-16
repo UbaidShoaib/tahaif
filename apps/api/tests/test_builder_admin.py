@@ -8,7 +8,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.catalog import Product
+from app.models.catalog import Product, ProductCity
 from app.models.loyalty import AuditLog
 from app.models.user import UserRole
 from tests.test_cart import _login, _make_city, _make_user, _make_vendor
@@ -92,6 +92,50 @@ async def test_set_up_a_builder_end_to_end(client: AsyncClient, db: AsyncSession
 
 
 @pytest.mark.asyncio
+async def test_another_shops_item_goes_in_when_it_is_delivered_in_the_same_city(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    shop = await _shop(db)
+    auth = await _admin(client, db)
+    url = f"/api/v1/admin/products/{shop.base}/builder"
+    await client.put(url, json={"builder_kind": "hamper", "min_items": 1}, headers=auth)
+    cake = {"component_product_id": str(shop.other_shop_item), "role": "cake"}
+
+    city, elsewhere = (await _make_city(db)).id, (await _make_city(db)).id
+    db.add_all([
+        ProductCity(product_id=shop.base, city_id=city),
+        ProductCity(product_id=shop.other_shop_item, city_id=elsewhere),
+    ])
+    await db.commit()
+    assert (await client.post(f"{url}/components", json=cake, headers=auth)).status_code == 409
+
+    db.add(ProductCity(product_id=shop.other_shop_item, city_id=city))
+    await db.commit()
+    assert (await client.post(f"{url}/components", json=cake, headers=auth)).status_code == 201
+    assert (await client.post(
+        f"{url}/components", json={"component_product_id": str(shop.rose)}, headers=auth
+    )).status_code == 201
+
+    # The buyer is told which shop makes it; the builder's own items carry no name.
+    builder = (await client.get(f"/api/v1/builders/{shop.base_slug}")).json()
+    shops = {c["name"]: c["shop"] for c in builder["components"]}
+    assert shops["Roses"] is None
+    assert shops["Cake"] and shops["Cake"].startswith("Vendor ")
+
+    # And so is whoever packs it: the cart line names the other shop.
+    bucket = (await client.post("/api/v1/buckets", json={"builder_slug": shop.base_slug})).json()
+    at = f"/api/v1/buckets/{bucket['id']}"
+    for product_id in (shop.other_shop_item, shop.rose):
+        resp = await client.post(
+            f"{at}/edits?t={bucket['share_token']}", json={"edit": {"op": "add", "component_id": str(product_id)}}
+        )
+        assert resp.status_code == 200, resp.text
+    resp = await client.post(f"{at}/cart?t={bucket['share_token']}")
+    assert resp.status_code == 201, resp.text
+    assert sorted(resp.json()["items"][0]["bucket_contents"]) == ["1 × Cake (" + shops["Cake"] + ")", "1 × Roses"]
+
+
+@pytest.mark.asyncio
 async def test_item_rules(client: AsyncClient, db: AsyncSession) -> None:
     shop = await _shop(db)
     auth = await _admin(client, db)
@@ -102,7 +146,7 @@ async def test_item_rules(client: AsyncClient, db: AsyncSession) -> None:
         resp = await client.post(f"{url}/components", json={"component_product_id": str(product_id)}, headers=auth)
         return resp.status_code
 
-    assert await add(shop.other_shop_item) == 409  # another shop: two deliveries
+    assert await add(shop.other_shop_item) == 409  # another shop, not delivered where this one is
     assert await add(shop.base) == 409  # itself
     assert await add(shop.rose) == 201
     assert await add(shop.rose) == 409  # already in

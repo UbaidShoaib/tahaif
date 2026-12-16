@@ -87,6 +87,17 @@ describe("ItemPicker", () => {
     expect(props.onQuery).not.toHaveBeenCalled();
   });
 
+  it("names the shop behind another shop's item, and finds it by that name", () => {
+    const base = bucket();
+    const cake = { ...choc, product_id: "cake", name: "Lotus Cake", role: "treat", shop: "Layers" };
+    const many = Array.from({ length: 8 }, (_, i) => ({ ...choc, product_id: `c${i}`, name: `Treat ${i}`, role: "treat" }));
+    show({ ...base, builder: { ...base.builder, components: [cake, ...many] } }, { query: "layers" });
+    const [found, ...rest] = screen.getAllByRole("listitem");
+    expect(rest).toHaveLength(0);
+    expect(found).toHaveTextContent("Lotus Cake");
+    expect(found).toHaveTextContent("by Layers");
+  });
+
   it("lists cheapest first when asked", () => {
     const many = Array.from({ length: 9 }, (_, i) => ({ ...choc, product_id: `c${i}`, name: `Treat ${i}`, role: "treat", price_pkr: 1000 * (9 - i) }));
     const base = bucket();

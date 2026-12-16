@@ -3639,6 +3639,21 @@
             "title": "Role",
             "type": "string"
           },
+          "shop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The shop that makes it, when that isn't the builder's own",
+            "examples": [
+              "Layers"
+            ],
+            "title": "Shop"
+          },
           "size": {
             "default": "m",
             "title": "Size",
@@ -11618,7 +11633,7 @@
             "description": "Successful Response"
           },
           "409": {
-            "description": "Not a builder yet, another shop's product, or already added"
+            "description": "Not a builder yet, another shop's product that isn't delivered in the builder's city, or already added"
           },
           "422": {
             "content": {

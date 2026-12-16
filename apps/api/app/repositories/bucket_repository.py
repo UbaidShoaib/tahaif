@@ -2,11 +2,11 @@ import uuid
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import aliased, selectinload
 from sqlalchemy.sql import Select
 
 from app.models.bucket import BuilderComponent, BuilderSlot, CustomBucket
-from app.models.catalog import Product, Vendor
+from app.models.catalog import Product, ProductCity, Vendor
 
 
 class BuilderRepository:
@@ -29,10 +29,27 @@ class BuilderRepository:
         result = await self._db.execute(
             select(BuilderComponent)
             .where(BuilderComponent.builder_product_id == builder_product_id)
-            .options(selectinload(BuilderComponent.component).selectinload(Product.images))
+            .options(
+                selectinload(BuilderComponent.component).selectinload(Product.images),
+                selectinload(BuilderComponent.component).selectinload(Product.vendor),
+            )
             .order_by(BuilderComponent.sort_order)
         )
         return list(result.scalars())
+
+    async def share_a_city(self, product_id: uuid.UUID, other_product_id: uuid.UUID) -> bool:
+        """True when both products are delivered in at least one city in common."""
+        mine, theirs = aliased(ProductCity), aliased(ProductCity)
+        query = (
+            select(mine.id)
+            .join(theirs, theirs.city_id == mine.city_id)
+            .where(
+                mine.product_id == product_id, mine.is_available.is_(True),
+                theirs.product_id == other_product_id, theirs.is_available.is_(True),
+            )
+            .limit(1)
+        )
+        return (await self._db.execute(query)).first() is not None
 
     async def list_slots(self, builder_product_id: uuid.UUID, *, active_only: bool = False) -> list[BuilderSlot]:
         query = (

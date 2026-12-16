@@ -103,7 +103,10 @@ function ItemCard({
         )}
       </span>
       <div className="flex flex-1 flex-col gap-2 p-2.5">
-        <p className="line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-tight">{component.name}</p>
+        <p className="line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-tight">
+          {component.name}
+          {component.shop && <span className="block text-xs font-normal text-muted-foreground">by {component.shop}</span>}
+        </p>
         <Price pkr={component.price_pkr} className="text-sm text-muted-foreground" />
         <div className="mt-auto flex gap-1.5">
           {picked && slotted ? (
@@ -208,7 +211,7 @@ export function ItemPicker({
 
   const needle = query.trim().toLowerCase();
   const shown = components
-    .filter((c) => (needle ? c.name.toLowerCase().includes(needle) : c.role === active))
+    .filter((c) => (needle ? `${c.name} ${c.shop ?? ""}`.toLowerCase().includes(needle) : c.role === active))
     .sort((a, b) => (sort === "price-asc" ? a.price_pkr - b.price_pkr : sort === "price-desc" ? b.price_pkr - a.price_pkr : 0));
   // How many of this kind the layout has room for, as a hint under the tabs.
   const places = slotted ? slots.filter((s) => components.some((c) => c.role === active && fits(c, s))).length : 0;

@@ -385,7 +385,7 @@ async def update_builder_settings(
     "/products/{product_id}/builder/components",
     response_model=AdminBuilderConfig,
     status_code=status.HTTP_201_CREATED,
-    responses={409: {"description": "Not a builder yet, another shop's product, or already added"}},
+    responses={409: {"description": "Not a builder yet, another shop's product that isn't delivered in the builder's city, or already added"}},
 )
 async def add_builder_component(
     product_id: uuid.UUID, body: BuilderComponentCreate, admin: AdminUser, db: DB

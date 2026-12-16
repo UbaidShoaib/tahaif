@@ -1,16 +1,16 @@
 import type { Bucket, BuilderComponent, Piece, Slot } from "@/lib/buckets";
 
 export const rose: BuilderComponent = {
-  product_id: "rose", name: "Red Rose", image: null, role: "stem", price_pkr: 25000, max_qty: 3, size: "m", cutout: null,
+  product_id: "rose", name: "Red Rose", image: null, role: "stem", price_pkr: 25000, max_qty: 3, size: "m", cutout: null, shop: null,
 };
 export const wrap: BuilderComponent = {
-  product_id: "wrap", name: "Kraft Wrap", image: null, role: "wrap", price_pkr: 0, max_qty: 1, size: "m", cutout: null,
+  product_id: "wrap", name: "Kraft Wrap", image: null, role: "wrap", price_pkr: 0, max_qty: 1, size: "m", cutout: null, shop: null,
 };
 export const teddy: BuilderComponent = {
-  product_id: "teddy", name: "Teddy", image: null, role: "item", price_pkr: 90000, max_qty: 2, size: "l", cutout: "/teddy.png",
+  product_id: "teddy", name: "Teddy", image: null, role: "item", price_pkr: 90000, max_qty: 2, size: "l", cutout: "/teddy.png", shop: null,
 };
 export const choc: BuilderComponent = {
-  product_id: "choc", name: "Chocolate", image: null, role: "item", price_pkr: 20000, max_qty: 5, size: "s", cutout: null,
+  product_id: "choc", name: "Chocolate", image: null, role: "item", price_pkr: 20000, max_qty: 5, size: "s", cutout: null, shop: null,
 };
 
 export function slot(over: Partial<Slot> = {}): Slot {

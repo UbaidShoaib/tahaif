@@ -157,6 +157,11 @@ class _Builder:
             settled.append({**p, "slot_id": str(slot.id) if slot else None, "locked": False})
         return settled
 
+    def other_shop(self, component: BuilderComponent) -> str | None:
+        """The name of the shop that makes an item, when it isn't the builder's own."""
+        product = component.component
+        return product.vendor.name if product.vendor_id != self.base.vendor_id else None
+
     def usable(self, component_id: uuid.UUID) -> BuilderComponent | None:
         # The item's own switch decides; its product may be hidden from the catalog
         # (a single stem isn't sold on its own) and still go in buckets.
@@ -183,6 +188,7 @@ class _Builder:
                     max_qty=c.max_qty,
                     size=c.size,
                     cutout=c.cutout_url,
+                    shop=self.other_shop(c),
                 )
                 for c in self.components.values()
                 if self.usable(c.component_product_id)
@@ -447,6 +453,8 @@ async def add_to_cart(db: AsyncSession, owner: CartOwner, bucket_id: uuid.UUID, 
         line = components.setdefault((p.component_id, p.locked), {
             "product_id": str(p.component_id), "name": p.name, "qty": 0,
             "unit_price_pkr": p.unit_price_pkr, "included": p.locked,
+            # Another shop's item: whoever packs the order needs to know where to collect it.
+            **({"shop": shop} if (shop := builder.other_shop(builder.components[p.component_id])) else {}),
         })
         line["qty"] = int(str(line["qty"])) + p.qty
     customization: dict[str, object] = {

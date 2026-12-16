@@ -29,6 +29,8 @@ export const builderComponentSchema = z.object({
   max_qty: z.number().int(),
   size: sizeSchema.default("m"),
   cutout: z.string().nullable().default(null),
+  /** The shop that makes it, when that isn't the builder's own (a bakery's cake in a florist's deal). */
+  shop: z.string().nullable().default(null),
 });
 
 export const slotSchema = z.object({

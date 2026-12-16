@@ -115,12 +115,17 @@ def cart_to_read(cart: Cart | None, guest_token: str | None = None) -> CartRead:
 
 
 def bucket_contents(customization: dict[str, object] | None) -> list[str]:
-    """A custom bucket's components as lines to read or pack, e.g. "2 × Red Rose"."""
+    """A custom bucket's components as lines to read or pack, e.g. "2 × Red Rose".
+
+    An item made by another shop names it: "1 × Lotus Cake (Layers)".
+    """
     components = (customization or {}).get("components")
     if not isinstance(components, list):
         return []
     return [
-        f"{c['qty']} × {c['name']}" + (" (included)" if c.get("included") else "")
+        f"{c['qty']} × {c['name']}"
+        + (f" ({c['shop']})" if c.get("shop") else "")
+        + (" (included)" if c.get("included") else "")
         for c in components
         if isinstance(c, dict)
     ]

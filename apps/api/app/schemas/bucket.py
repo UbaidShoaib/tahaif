@@ -20,6 +20,9 @@ class BuilderComponentRead(BaseModel):
     max_qty: int
     size: str = "m"
     cutout: str | None = Field(default=None, description="The item with its background removed, if there is one")
+    shop: str | None = Field(
+        default=None, description="The shop that makes it, when that isn't the builder's own", examples=["Layers"]
+    )
 
 
 class BuilderSlotRead(BaseModel):
